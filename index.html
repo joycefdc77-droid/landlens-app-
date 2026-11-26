@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>랜드렌즈 0.2 · 화성·용인 3D 도시계획 지도</title>
-<meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획과 경·공매 후보를 원문과 함께 대조하는 랜드렌즈 0.2 시범판입니다.">
+<title>랜드렌즈 0.3 · 화성·용인 3D 도시계획 지도 + 투자가치 리포트</title>
+<meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획·경·공매·시세차익·투자가치를 원문과 함께 대조하는 랜드렌즈 0.3 시범판입니다.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -42,12 +42,12 @@
 
     <header class="brand">
       <div class="brand-row">
-        <h1>랜드렌즈 <span class="ver">0.2</span></h1>
+        <h1>랜드렌즈 <span class="ver">0.3</span></h1>
         <div class="brand-meta">
           <span class="chip chip-date">기준일 2026-11-25</span>
         </div>
       </div>
-      <p class="brand-sub">화성·용인 주소 → 3D 실건물 → 2030·2040 계획 대조</p>
+      <p class="brand-sub">화성·용인 주소 → 3D 실건물 → 2030·2040 계획 → 경·공매·투자가치</p>
     </header>
 
     <div class="search-wrap">
@@ -72,14 +72,16 @@
     <section class="zone-head" id="zone-head"></section>
 
     <nav class="tabs" role="tablist" aria-label="정보 탭">
-      <button role="tab" id="tab-plans" aria-controls="pane-plans" aria-selected="true" class="tab on" data-tab="plans">계획 2030·2040</button>
-      <button role="tab" id="tab-auction" aria-controls="pane-auction" aria-selected="false" class="tab" data-tab="auction">경·공매</button>
-      <button role="tab" id="tab-sources" aria-controls="pane-sources" aria-selected="false" class="tab" data-tab="sources">근거·한계</button>
+      <button role="tab" id="tab-plans" aria-controls="pane-plans" aria-selected="true" class="tab on" data-tab="plans"><span>계획 2030·2040</span></button>
+      <button role="tab" id="tab-auction" aria-controls="pane-auction" aria-selected="false" class="tab" data-tab="auction"><span>경·공매</span></button>
+      <button role="tab" id="tab-value" aria-controls="pane-value" aria-selected="false" class="tab" data-tab="value"><span>투자가치</span></button>
+      <button role="tab" id="tab-sources" aria-controls="pane-sources" aria-selected="false" class="tab" data-tab="sources"><span>근거·한계</span></button>
     </nav>
 
     <div class="panel-body" id="panel-body">
       <div role="tabpanel" id="pane-plans" aria-labelledby="tab-plans" class="pane on" data-pane="plans"></div>
       <div role="tabpanel" id="pane-auction" aria-labelledby="tab-auction" class="pane" data-pane="auction"></div>
+      <div role="tabpanel" id="pane-value" aria-labelledby="tab-value" class="pane" data-pane="value"></div>
       <div role="tabpanel" id="pane-sources" aria-labelledby="tab-sources" class="pane" data-pane="sources"></div>
     </div>
   </aside>

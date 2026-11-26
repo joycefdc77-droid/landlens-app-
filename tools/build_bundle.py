@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LandLens 0.2 · 정적 실행물이 바로 읽는 data/bundle.js 를 만든다.
+"""LandLens 0.3 · 정적 실행물이 바로 읽는 data/bundle.js 를 만든다.
 
 입력
   data/maps.json           0.1에서 검증한 두 구역 OSM 추출(건물·도로)
@@ -144,7 +144,7 @@ def main():
         })
 
     bundle = {
-        'version': '0.2',
+        'version': '0.3',
         'checked': places['checked'],
         'generated': dt.datetime.now(KST).strftime('%Y-%m-%d %H:%M KST'),
         'zones': out_zones,
@@ -164,7 +164,7 @@ def main():
     }
 
     body = json.dumps(bundle, ensure_ascii=False, separators=(',', ':'))
-    text = ('/* LandLens 0.2 데이터 묶음 — tools/build_bundle.py 가 생성합니다. 직접 고치지 마십시오.\n'
+    text = ('/* LandLens 0.3 데이터 묶음 — tools/build_bundle.py 가 생성합니다. 직접 고치지 마십시오.\n'
             '   지도 데이터 © OpenStreetMap 기여자, ODbL 1.0. 추출일 ' + places['checked'] + '. */\n'
             'window.LANDLENS=' + body + ';\n')
     path = DATA / 'bundle.js'
