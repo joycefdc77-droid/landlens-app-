@@ -1,0 +1,152 @@
+{
+  "checked": "2026-11-25",
+  "locations": {
+    "hs": {
+      "city": "화성시",
+      "area": "동탄역 일대",
+      "name": "SRT 동탄역 관광안내소",
+      "road": "경기도 화성시 동탄구 동탄역로 151",
+      "lot": "경기도 화성시 동탄구 오산동 967-164",
+      "point": [
+        127.0954914,
+        37.19986205
+      ],
+      "pointNote": "관광안내소 등록 좌표",
+      "date": "2026-02-01",
+      "sources": [
+        [
+          "화성시 문화관광재단 · 관광안내소 표준데이터",
+          "https://www.data.go.kr/data/15013112/standard.do"
+        ]
+      ],
+      "lotLabel": "자료 당시 지번 · 변경 전",
+      "change": {
+        "text": "2026년 3월 1일 오산동 폐지·여울동 신설. 이 주소의 현행 필지번호는 대조 전입니다.",
+        "date": "2026-03-01",
+        "sources": [
+          [
+            "행정안전부 · 관할구역 변경",
+            "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=124059"
+          ]
+        ]
+      }
+    },
+    "yi": {
+      "city": "용인시",
+      "area": "용인시청 일대",
+      "name": "용인시청",
+      "road": "경기도 용인시 처인구 중부대로 1199",
+      "lot": "경기도 용인시 처인구 삼가동 556",
+      "point": null,
+      "mapWay": "778037211",
+      "pointNote": "시청 건물 위치는 OSM 외곽선으로 표시",
+      "date": null,
+      "sources": [
+        [
+          "용인시청 · 찾아오시는 길",
+          "https://www.yongin.go.kr/home/yiIf/yiIfHall/yiIfHall03.jsp"
+        ],
+        [
+          "용인시 · 자전거 편의시설(지번)",
+          "https://www.yongin.go.kr/home/www/www07/www07_10/www07_10_01.jsp"
+        ]
+      ]
+    }
+  },
+  "plans": [
+    {
+      "city": "hs",
+      "year": 2040,
+      "stage": "확정",
+      "event": "승인",
+      "date": "2025-11-24",
+      "name": "화성 도시기본계획",
+      "scope": "화성시 전체",
+      "ref": "경기도 최종 승인 · 화성시 공고 제2025-5342호 열람",
+      "detail": "도시의 장기 공간구조와 발전 방향을 정한 상위계획입니다.",
+      "sources": [
+        [
+          "경기도 승인 발표",
+          "https://www.hscity.go.kr/www/gnews/BD_selectGnewsBodoDetail.do?q_beCode=S017&q_caCode=68482"
+        ],
+        [
+          "화성시 승인본 열람",
+          "https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1183&q_bbscttSn=20251203153706194"
+        ]
+      ]
+    },
+    {
+      "city": "hs",
+      "year": 2030,
+      "stage": "확정",
+      "event": "수립 고시",
+      "date": "2022-03-04",
+      "name": "화성시 도시·주거환경정비기본계획",
+      "scope": "도시 정비정책",
+      "ref": "화성시 고시 제2022-153호",
+      "detail": "2030년을 목표로 한 정비기본계획의 수립 고시 이력입니다. 개별 정비구역 및 후속 변경은 별도 확인 대상입니다.",
+      "sources": [
+        [
+          "화성시 주택과 · 고시",
+          "https://www.hscity.go.kr/www/gosi/BD_selectGosiDetail.do?q_cp=&q_notAncmtMgtNo=96493&q_notAncmtSeCode=01"
+        ]
+      ]
+    },
+    {
+      "city": "yi",
+      "year": 2040,
+      "stage": "추진",
+      "event": "승인 절차 진행",
+      "date": "2026-11-10",
+      "name": "용인 도시기본계획(안)",
+      "scope": "용인시 전체",
+      "ref": "제308회 용인시의회 제1차 본회의",
+      "detail": "도시정책실은 경기도 도시계획위원회 본심의를 거쳐 승인 절차를 추진하고 있다고 보고했습니다.",
+      "sources": [
+        [
+          "용인시의회 회의록",
+          "https://council.yongin.go.kr/viewer/minutes.do?mem_sch=all&schwrd=&uid=8917"
+        ],
+        [
+          "경기도의회 · 10월 심의 상황",
+          "https://www.ggc.go.kr/site/proom/xb/lwmkr/lawmakerpressrelease/298441"
+        ]
+      ]
+    },
+    {
+      "city": "yi",
+      "year": 2030,
+      "stage": "확정",
+      "event": "경미한 변경 고시",
+      "date": "2025-07-24",
+      "name": "용인시 도시·주거환경정비기본계획",
+      "scope": "도시 정비정책",
+      "ref": "용인시 고시 제2025-397호",
+      "detail": "해당 변경 고시 이력입니다. 현재 필지 적용 여부는 변경 조서와 지형도면 대조가 필요합니다.",
+      "sources": [
+        [
+          "용인시 · 토지이음 고시",
+          "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=621366"
+        ]
+      ]
+    },
+    {
+      "city": "yi",
+      "year": null,
+      "stage": "확정",
+      "event": "실시계획 작성 고시",
+      "date": "2026-03-16",
+      "name": "문화복지행정타운 공공청사 15호",
+      "scope": "삼가동 556번지 일원",
+      "ref": "용인시 고시 제2026-136호",
+      "detail": "고시문에 검색 지번이 언급됩니다. 편입 면적과 경계는 사업 조서·도면 대조 전까지 미확인입니다.",
+      "sources": [
+        [
+          "용인시 · 토지이음 고시",
+          "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=633533"
+        ]
+      ],
+      "mentionedLocation": "yi"
+    }
+  ]
+}

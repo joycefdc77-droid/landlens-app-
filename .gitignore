@@ -1,0 +1,9 @@
+# temporary local test harness & previews
+test/
+__pycache__/
+*.pyc
+.DS_Store
+
+# local server / editor
+serve.log
+.vscode/

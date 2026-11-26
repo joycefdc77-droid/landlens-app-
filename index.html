@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>랜드렌즈 0.2 · 화성·용인 3D 도시계획 지도</title>
+<meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획과 경·공매 후보를 원문과 함께 대조하는 랜드렌즈 0.2 시범판입니다.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" data-theme="day">
+
+  <!-- 3D 지도 -->
+  <div id="map" aria-label="3D 실건물 지도">
+    <canvas id="scene"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="map-legend" class="legend">
+      <span class="lg"><i class="sw b-known"></i>건물(높이 있음)</span>
+      <span class="lg"><i class="sw b-unknown"></i>높이 미표기</span>
+      <span class="lg"><i class="sw sw-road"></i>도로</span>
+      <span class="lg"><i class="sw sw-rail"></i>철도·지하철</span>
+      <span class="lg"><i class="sw sw-park"></i>공원·녹지</span>
+      <span class="lg"><i class="sw sw-water"></i>물</span>
+      <span class="lg"><i class="dot st-confirm"></i>확정</span>
+      <span class="lg"><i class="dot st-progress"></i>추진</span>
+      <span class="lg"><i class="dot st-check"></i>검토</span>
+    </div>
+    <div id="credit" class="credit">
+      지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a>, ODbL 1.0 ·
+      3D <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js r128</a>(MIT) ·
+      참고 <a href="https://github.com/muzbox1973/osm-real-buildings-3d-town" target="_blank" rel="noopener">osm-real-buildings-3d-town</a>(MIT, GPT PARK)
+    </div>
+    <div id="map-status" class="map-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- 좌측 패널 / 모바일 시트 -->
+  <aside id="panel" class="panel" aria-label="랜드렌즈 정보 패널">
+    <button id="sheet-toggle" class="sheet-toggle" aria-label="패널 접기·펴기" aria-expanded="true">
+      <span class="grab"></span>
+    </button>
+
+    <header class="brand">
+      <div class="brand-row">
+        <h1>랜드렌즈 <span class="ver">0.2</span></h1>
+        <div class="brand-meta">
+          <span class="chip chip-date">기준일 2026-11-25</span>
+        </div>
+      </div>
+      <p class="brand-sub">화성·용인 주소 → 3D 실건물 → 2030·2040 계획 대조</p>
+    </header>
+
+    <div class="search-wrap">
+      <form id="search-form" class="search" autocomplete="off">
+        <label class="sr" for="q">주소 또는 지번</label>
+        <input id="q" name="q" type="search" placeholder="주소·지번 검색" title="예: 삼가동 556 · 기흥구 보정동 · 동탄역로 151" enterkeyhint="search">
+        <button type="submit" id="search-btn" class="btn primary">검색</button>
+      </form>
+      <div class="search-opts">
+        <div class="seg" role="group" aria-label="검색 반경">
+          <button type="button" class="seg-btn on" data-radius="1000">반경 1km</button>
+          <button type="button" class="seg-btn" data-radius="3000">반경 3km</button>
+        </div>
+        <span class="hint-inline">OpenStreetMap Nominatim · Overpass</span>
+      </div>
+      <div id="candidates" class="candidates" hidden></div>
+      <div id="search-note" class="search-note" hidden></div>
+    </div>
+
+    <div class="presets" id="presets" role="group" aria-label="구역 바로가기"></div>
+
+    <section class="zone-head" id="zone-head"></section>
+
+    <nav class="tabs" role="tablist" aria-label="정보 탭">
+      <button role="tab" id="tab-plans" aria-controls="pane-plans" aria-selected="true" class="tab on" data-tab="plans">계획 2030·2040</button>
+      <button role="tab" id="tab-auction" aria-controls="pane-auction" aria-selected="false" class="tab" data-tab="auction">경·공매</button>
+      <button role="tab" id="tab-sources" aria-controls="pane-sources" aria-selected="false" class="tab" data-tab="sources">근거·한계</button>
+    </nav>
+
+    <div class="panel-body" id="panel-body">
+      <div role="tabpanel" id="pane-plans" aria-labelledby="tab-plans" class="pane on" data-pane="plans"></div>
+      <div role="tabpanel" id="pane-auction" aria-labelledby="tab-auction" class="pane" data-pane="auction"></div>
+      <div role="tabpanel" id="pane-sources" aria-labelledby="tab-sources" class="pane" data-pane="sources"></div>
+    </div>
+  </aside>
+
+  <!-- 3D 조작 -->
+  <div id="controls" class="controls" role="group" aria-label="3D 지도 조작">
+    <button class="ctl" id="ctl-theme" aria-pressed="false" title="낮·밤 전환">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>밤</span>
+    </button>
+    <button class="ctl" id="ctl-labels" aria-pressed="true" title="지명 라벨 표시">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/></svg><span>라벨</span>
+    </button>
+    <button class="ctl" id="ctl-xray" aria-pressed="false" title="지하철·지하 구조 투시">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8M12 15v4"/></svg><span>지하</span>
+    </button>
+    <button class="ctl" id="ctl-fit" aria-pressed="false" title="계획 거점 모두 보기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>거점</span>
+    </button>
+    <button class="ctl" id="ctl-reset" aria-pressed="false" title="시점 초기화">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg><span>초기화</span>
+    </button>
+  </div>
+
+  <!-- 건물 정보 -->
+  <div id="inspector" class="inspector" hidden>
+    <button class="insp-close" id="insp-close" aria-label="닫기">×</button>
+    <div id="insp-body"></div>
+  </div>
+
+  <!-- 로딩 -->
+  <div id="loading" class="loading" hidden>
+    <div class="loading-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-title">주소를 찾고 있습니다</p>
+      <p id="loading-sub" class="sub">OpenStreetMap 응답을 기다리는 중</p>
+      <button type="button" id="loading-cancel" class="btn ghost">취소</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="data/bundle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
