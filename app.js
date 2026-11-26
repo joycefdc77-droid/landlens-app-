@@ -60,7 +60,7 @@
     proj: null,
     radius: 1000,
     target: null,        // { lon, lat, label, note, kind }
-    theme: 'day',
+    theme: 'night',
     labels: true,
     xray: false,
     planYear: 'all',
@@ -97,18 +97,21 @@
       pitch: 0xc2dba8, stadium: 0xd6d8cd, track: 0xd2b7a8,
       outline: 0x1f6feb, axis: 0x8b93a3, cone: 0xe0453a,
       sun: 0.72, hemi: 0.5, fogNearMul: 2.0, fogFarMul: 26,
+      sunColor: 0xfff4e2, hemiSky: 0xeaf1f8, hemiGround: 0x8e8676, fog: 0xe9eff6,
     },
+    /* 밤 — 화면 패널과 같은 깊은 네이비 야경. 지도와 UI가 한 몸처럼 보이게 한다. */
     night: {
-      sky: 0x0b1220, ground: 0x121a27, sheet: 0x1a2434, grid: 0x1e2a3e, grid2: 0x1a2436,
-      bKnown: 0x2b3648, bKnownRoof: 0x232d3d, bUnknown: 0x273141, bUnknownRoof: 0x1f2836,
-      roadMajor: 0x3f4e64, roadMinor: 0x2f3c4f, roadTunnel: 0x24303f,
-      rail: 0x9d8fc4, railSub: 0x5b9bf0, railLight: 0x46c9a5, railUnder: 0x6d63a0,
-      water: 0x123246, park: 0x1a2f22, wood: 0x16291d, grass: 0x1b271d, farmland: 0x20261a,
-      residential: 0x1c2635, commercial: 0x241f2b, industrial: 0x202833, construction: 0x2a2419,
-      school: 0x1d2a2a, hospital: 0x2b2026, parking: 0x1f2836, playground: 0x2a2418,
-      pitch: 0x1b2c20, stadium: 0x222a33, track: 0x2b2320,
-      outline: 0x5b9dff, axis: 0x5f6f88, cone: 0xff6b5e,
-      sun: 0.45, hemi: 0.35, fogNearMul: 2.2, fogFarMul: 30,
+      sky: 0x0a1729, ground: 0x02050a, sheet: 0x03080f, grid: 0x0d1c2c, grid2: 0x0a1725,
+      bKnown: 0x3f6fa4, bKnownRoof: 0x4f8cc6, bUnknown: 0x35618b, bUnknownRoof: 0x4377a5,
+      roadMajor: 0x33587c, roadMinor: 0x25455f, roadTunnel: 0x14293d,
+      rail: 0x9f93c9, railSub: 0x4fb0ec, railLight: 0x3fd3ad, railUnder: 0x6d63a0,
+      water: 0x051622, park: 0x06180f, wood: 0x05130d, grass: 0x071a11, farmland: 0x0a160e,
+      residential: 0x091522, commercial: 0x0b1623, industrial: 0x09161f, construction: 0x0f161d,
+      school: 0x071a19, hospital: 0x0e1622, playground: 0x0b161d, parking: 0x09151f,
+      pitch: 0x071a10, stadium: 0x0b1722, track: 0x0d1a22,
+      outline: 0x38bdf8, axis: 0x3f6388, cone: 0xff8f73,
+      sun: 0.72, hemi: 0.56, fogNearMul: 2.4, fogFarMul: 32,
+      sunColor: 0xc2daff, hemiSky: 0x33587f, hemiGround: 0x2e4a68, fog: 0x040a12,
     },
   };
   const MAT = {}; // key → THREE.Material
@@ -135,8 +138,8 @@
     if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(PAL.day.sky);
-    scene.fog = new THREE.Fog(PAL.day.sky, 2200, 26000);
+    scene.background = new THREE.Color(PAL[S.theme].sky);
+    scene.fog = new THREE.Fog(PAL[S.theme].fog != null ? PAL[S.theme].fog : PAL[S.theme].sky, 5200, 52000);
 
     camera = new THREE.PerspectiveCamera(42, 1, 2, 90000);
     camera.position.set(0, 900, 1000);
@@ -468,7 +471,7 @@
       const w = (ex[2] - ex[0]) * P.kx, d = (ex[3] - ex[1]) * P.kz;
       const sheetGeo = new THREE.PlaneGeometry(w, d);
       sheetGeo.rotateX(-Math.PI / 2);
-      const sheet = new THREE.Mesh(sheetGeo, mat('sheet', { side: THREE.DoubleSide }));
+      const sheet = new THREE.Mesh(sheetGeo, mat('ground', { side: THREE.DoubleSide }));
       sheet.position.set((P.x(ex[0]) + P.x(ex[2])) / 2, -0.12, (P.z(ex[1]) + P.z(ex[3])) / 2);
       sheet.receiveShadow = true;
       world.add(sheet);
@@ -490,7 +493,7 @@
       if (m) world.add(m);
       return m;
     };
-    Object.keys(areas).forEach((k) => add(areas[k], k, { transparent: true, opacity: 0.78, depthWrite: false }));
+    Object.keys(areas).forEach((k) => add(areas[k], k, { transparent: true, opacity: 0.2, depthWrite: false }));
     add(roadsMajor, 'roadMajor');
     add(roadsMinor, 'roadMinor');
     add(roadsTunnel, 'roadTunnel', { transparent: true, opacity: 0.45 });
@@ -669,10 +672,14 @@
     document.getElementById('app').dataset.theme = theme;
     if (!scene) return;
     scene.background.setHex(p.sky);
-    if (scene.fog) { scene.fog.color.setHex(p.sky); }
+    if (scene.fog) { scene.fog.color.setHex(p.fog != null ? p.fog : p.sky); }
 
     Object.keys(MAT).forEach((k) => {
       if (p[k] != null) MAT[k].color.setHex(p[k]);
+    });
+    // 밤에는 건물이 지면과 구분되게 아주 약한 자체광을 준다
+    ['bKnown', 'bUnknown', 'bKnownRoof', 'bUnknownRoof'].forEach((k) => {
+      if (MAT[k] && MAT[k].emissive) MAT[k].emissive.setHex(theme === 'night' ? 0x0a1a2c : 0x000000);
     });
     if (S.grid) {
       S.grid.material.color.setHex(p.grid);
@@ -680,8 +687,17 @@
     }
     if (S.extentLine) S.extentLine.material.color.setHex(p.outline);
     axisLines.forEach((l) => l.material.color.setHex(p.axis));
-    if (scene.getObjectByName('hemi')) scene.getObjectByName('hemi').intensity = p.hemi;
-    if (scene.getObjectByName('sun')) scene.getObjectByName('sun').intensity = p.sun;
+    const hemi = scene.getObjectByName('hemi');
+    if (hemi) {
+      hemi.intensity = p.hemi;
+      if (p.hemiSky != null) hemi.color.setHex(p.hemiSky);
+      if (p.hemiGround != null) hemi.groundColor.setHex(p.hemiGround);
+    }
+    const sun = scene.getObjectByName('sun');
+    if (sun) {
+      sun.intensity = p.sun;
+      if (p.sunColor != null) sun.color.setHex(p.sunColor);
+    }
     // 핀·비콘은 다시 그린다
     if (overlay) {
       for (const o of overlay.children.slice()) if (o.userData.pin) overlay.remove(o);
@@ -691,6 +707,10 @@
     if (!silent) status(theme === 'night' ? '밤 화면' : '낮 화면');
     document.getElementById('ctl-theme').setAttribute('aria-pressed', theme === 'night' ? 'true' : 'false');
     $('#ctl-theme span').textContent = theme === 'night' ? '낮' : '밤';
+    const icon = $('#ctl-theme svg path');
+    if (icon) icon.setAttribute('d', theme === 'night'
+      ? 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.2 7.8l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
+      : 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z');
   }
 
   function updateLegendTheme() { /* 범례 색은 CSS 고정, 야간 대비만 body 클래스로 처리 */ }
@@ -951,7 +971,7 @@
       </div>
       <div class="zone-badges">${badges.join('')}</div>
       ${addr}
-      ${z.change ? `<div class="zone-change"><b>주소 변경</b> · ${esc(z.change.text)}${(z.change.sources || []).map(([n, u]) => ` <a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</div>` : ''}
+      ${z.change ? `<div class="zone-change"><span class="tag">주소 변경</span>${esc(z.change.text)}${(z.change.sources || []).map(([n, u]) => ` <a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</div>` : ''}
       <div class="zone-stats">
         <span class="st">건물 ${c ? c.buildings : 0}동</span>
         <span class="st">도로 ${c ? c.roads : 0}개</span>
@@ -1018,11 +1038,9 @@
       }).join('');
 
     el.innerHTML = `
-      ${city ? `<div class="filters" role="group" aria-label="지역 필터">
-        <button class="filter ${S.planCity === 'city' ? 'on' : ''}" data-city="city">${city === 'hs' ? '화성' : '용인'} 계획</button>
-        <button class="filter ${S.planCity !== 'city' ? 'on' : ''}" data-city="all">두 시 전체</button>
-      </div>` : ''}
-      <div class="filters" role="group" aria-label="목표연도 필터">
+      <div class="filters" role="group" aria-label="계획 필터">
+        ${city ? `<button class="filter ${S.planCity === 'city' ? 'on' : ''}" data-city="city">${city === 'hs' ? '화성' : '용인'} 계획</button>
+        <button class="filter ${S.planCity !== 'city' ? 'on' : ''}" data-city="all">두 시 전체</button>` : ''}
         ${years.map((y) => `<button class="filter ${String(S.planYear) === String(y) ? 'on' : ''}" data-year="${y}">${y === 'all' ? '전체 연도' : y}</button>`).join('')}
       </div>
       <div class="section-head"><h3>2030·2040 계획·고시</h3><span class="note">기준일 ${esc(L.evidenceChecked)}</span></div>
@@ -1072,7 +1090,10 @@
     }).join('');
 
     el.innerHTML = `
-      <div class="auction-notice"><b>시범 샘플 데이터입니다.</b> ${esc(L.auction.notice)}</div>
+      <details class="notice" id="auction-notice">
+        <summary>시범 샘플 데이터 · 안내 · 한계 보기</summary>
+        <div class="n-body"><b>시범 샘플 데이터입니다.</b> ${esc(L.auction.notice)}</div>
+      </details>
       <div class="section-head"><h3>공식 조회</h3><span class="note">실제 물건은 아래에서</span></div>
       <div class="official-links">
         ${L.auction.official.map(([n, u]) => `<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}
@@ -1239,11 +1260,13 @@
     const site = valueSite();
     const s = v.sample;
     el.innerHTML = `
-      <div class="val-notice">
-        <b>참고용 계산 화면입니다.</b>
-        감정가·최저매각가는 <b>${s ? '시범 샘플 물건' : '직접 입력값'}</b>이고, 최근 시세는 처음에
-        <b>감정가를 시세로 가정한 시범 입력값</b>으로 채워 둡니다. 숫자를 바꾸면 바로 다시 계산됩니다.
-      </div>
+      <details class="notice warm">
+        <summary>참고용 계산 화면 · 계산 기준 보기</summary>
+        <div class="n-body">
+          감정가·최저매각가는 <b>${s ? '시범 샘플 물건' : '직접 입력값'}</b>이고, 최근 시세는 처음에
+          <b>감정가를 시세로 가정한 시범 입력값</b>으로 채워 둡니다. 숫자를 바꾸면 바로 다시 계산됩니다.
+        </div>
+      </details>
       <div class="val-links">
         ${(L.auction.official || []).map(([n, u]) => `<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}
       </div>
@@ -2071,6 +2094,7 @@ way["natural"~"^(wood|water)$"](${a});
 
   /* ────────────────────────── 이벤트 ────────────────────────── */
   function bind() {
+    let suppressSheetClick = false;
     $('#search-form').addEventListener('submit', (e) => {
       e.preventDefault();
       doSearch($('#q').value.trim());
@@ -2161,10 +2185,61 @@ way["natural"~"^(wood|water)$"](${a});
     });
 
     $('#sheet-toggle').addEventListener('click', () => {
+      if (suppressSheetClick) { suppressSheetClick = false; return; }
       const p = $('#panel');
       const c = p.classList.toggle('collapsed');
+      p.classList.remove('expanded');
       $('#sheet-toggle').setAttribute('aria-expanded', String(!c));
       setTimeout(() => { applyViewShift(); const d = defaultCamera(S.zone); flyTo(d.pos, d.target, 420); }, 240);
+    });
+
+    /* 모바일 하단 시트: 손잡이를 끌어 높이를 바꾸고, 살짝 누르면 접기·펴기 */
+    const sheet = $('#sheet-toggle');
+    const isMobile = () => window.matchMedia('(max-width:900px)').matches;
+    const setSheet = (mode) => {
+      const p = $('#panel');
+      if (!p) return;
+      p.classList.remove('collapsed', 'expanded', 'dragging');
+      p.style.height = '';
+      if (mode === 'collapsed' || mode === 'expanded') p.classList.add(mode);
+      sheet.setAttribute('aria-expanded', String(mode !== 'collapsed'));
+      setTimeout(() => { applyViewShift(); const d = defaultCamera(S.zone); flyTo(d.pos, d.target, 420); }, 250);
+    };
+    let drag = null, dragMoved = false;
+    const onSheetMove = (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y0;
+      if (!dragMoved && Math.abs(dy) > 6) dragMoved = true;
+      if (!dragMoved) return;
+      const p = $('#panel');
+      if (!p) return;
+      p.classList.add('dragging');
+      p.classList.remove('collapsed', 'expanded');
+      p.style.height = clamp(drag.h0 - dy, 104, window.innerHeight * 0.88) + 'px';
+      applyViewShift();
+    };
+    const endSheetDrag = (e) => {
+      window.removeEventListener('pointermove', onSheetMove);
+      window.removeEventListener('pointerup', endSheetDrag);
+      window.removeEventListener('pointercancel', endSheetDrag);
+      if (!drag) return;
+      const moved = dragMoved;
+      const dy = (e && typeof e.clientY === 'number' ? e.clientY : drag.y0) - drag.y0;
+      drag = null;
+      if (!moved) return;
+      suppressSheetClick = true;
+      // 끌어 올리면 크게, 끌어 내리면 손잡이만, 살짝 움직이면 중간 높이
+      if (dy < -60) setSheet('expanded');
+      else if (dy > 60) setSheet('collapsed');
+      else setSheet('half');
+    };
+    sheet.addEventListener('pointerdown', (e) => {
+      if (!isMobile()) return;
+      drag = { y0: e.clientY, h0: $('#panel').getBoundingClientRect().height };
+      dragMoved = false;
+      window.addEventListener('pointermove', onSheetMove);
+      window.addEventListener('pointerup', endSheetDrag);
+      window.addEventListener('pointercancel', endSheetDrag);
     });
 
     $('#loading-cancel').addEventListener('click', () => {
@@ -2231,6 +2306,7 @@ way["natural"~"^(wood|water)$"](${a});
     bind();
     primeValue();
     loadZone('hs');
+    applyTheme(S.theme, true); // 기본 화면은 밤(다크 네이비) — 버튼·라벨 상태를 맞춘다
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
     if (h.get('z') && L.zones[h.get('z')]) loadZone(h.get('z'));
     else if (h.get('q')) { $('#q').value = h.get('q'); doSearch(h.get('q')); }

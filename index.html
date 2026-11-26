@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0a1729">
 <title>랜드렌즈 0.3 · 화성·용인 3D 도시계획 지도 + 투자가치 리포트</title>
 <meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획·경·공매·시세차익·투자가치를 원문과 함께 대조하는 랜드렌즈 0.3 시범판입니다.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="app" data-theme="day">
+<div id="app" data-theme="night">
 
   <!-- 3D 지도 -->
   <div id="map" aria-label="3D 실건물 지도">
@@ -36,7 +37,7 @@
 
   <!-- 좌측 패널 / 모바일 시트 -->
   <aside id="panel" class="panel" aria-label="랜드렌즈 정보 패널">
-    <button id="sheet-toggle" class="sheet-toggle" aria-label="패널 접기·펴기" aria-expanded="true">
+    <button id="sheet-toggle" class="sheet-toggle" aria-label="패널 접기·펴기 (끌어서 높이 조절)" aria-expanded="true" title="끌어서 높이 조절 · 눌러서 접기">
       <span class="grab"></span>
     </button>
 
@@ -88,8 +89,8 @@
 
   <!-- 3D 조작 -->
   <div id="controls" class="controls" role="group" aria-label="3D 지도 조작">
-    <button class="ctl" id="ctl-theme" aria-pressed="false" title="낮·밤 전환">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>밤</span>
+    <button class="ctl" id="ctl-theme" aria-pressed="true" title="낮·밤 전환">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.2 7.8l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>낮</span>
     </button>
     <button class="ctl" id="ctl-labels" aria-pressed="true" title="지명 라벨 표시">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/></svg><span>라벨</span>
