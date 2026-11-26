@@ -1285,7 +1285,7 @@
         <h3 style="margin-top:6px">실거래가 자동 채우기 (data.go.kr)</h3>
         <p>국토교통부 실거래가·온비드 공매 API를 붙일 자리입니다. 인증키는 이 브라우저에만 저장되고 서버로 보내지 않습니다. 키를 넣어도 실제 호출은 <code>LANDLENS_DATA_GOV_ADAPTER.marketPrice()</code>를 서버 경유로 채운 뒤에 동작합니다(현재는 자리만 잡아 둔 상태).</p>
         <div class="adapter-row">
-          <input id="adapter-key" type="password" placeholder="data.go.kr 인증키(선택)" autocomplete="off" aria-label="공공데이터 인증키">
+          <input id="adapter-key" type="password" placeholder="data.go.kr 인증키(선택)" autocomplete="new-password" aria-label="공공데이터 인증키">
           <button type="button" class="btn mini" data-val="adapter-save">저장</button>
           <button type="button" class="btn ghost mini" data-val="adapter-clear">해제</button>
         </div>

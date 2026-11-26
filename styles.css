@@ -390,6 +390,7 @@ ul.tight li::marker{color:var(--ink3)}
 .adapter-row input{flex:1 1 auto;min-width:0;height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--line);
   background:var(--card2);color:var(--ink);font-size:12px}
 .adapter-row input:focus{outline:none;border-color:var(--accent);background:var(--card)}
+.adapter-row input:-webkit-autofill{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 1000px var(--card2) inset;caret-color:var(--ink)}
 
 .lbl.vsite{background:#0b4fc4;color:#fff;font-weight:700;border:0}
 #app[data-theme="night"] .lbl.vsite{background:#2f6fd0;color:#fff}
