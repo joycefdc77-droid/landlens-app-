@@ -1200,7 +1200,7 @@
     const score = clamp(best + Math.min(0.1, 0.05 * Math.max(0, in3 - 1)), 0, 1);
     return {
       score, rows, nearest: rows[0] || null, key: bestRow, in1, in3,
-      text: bestRow ? bestRow.n.name.split('·')[0].trim() + ' ' + bestRow.n.stage + ' · ' + kmText(bestRow.d)
+      text: bestRow ? bestRow.n.name.split('·')[0].trim() + ' ' + bestRow.n.stage + ' · ' + (bestRow.d < 0.05 ? '현재 지점' : kmText(bestRow.d))
         : '주변 10km 안에 확정·추진 거점 없음',
     };
   }
@@ -1424,7 +1424,7 @@
           ${stageBadge(n.stage)}
           <span class="yr">${year ? year[0] + ' 목표' : '목표연도 미표기'}</span>
           <span class="badge neutral">${esc(n.kicker)}</span>
-          <span class="dist">${kmText(r.d)}</span>
+          <span class="dist">${r.d < 0.05 ? '현재 지점' : kmText(r.d)}</span>
         </div>
         <h3>${esc(n.name)}</h3>
         <p class="ref">핵심 변경점</p>
