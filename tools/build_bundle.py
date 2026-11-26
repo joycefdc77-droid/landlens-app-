@@ -133,7 +133,9 @@ def main():
 
     plans = []
     node_map = {'문화복지행정타운 공공청사 15호': 'yi-cityhall',
-                '용인 도시기본계획(안)': 'gi-platform'}
+                '용인 도시기본계획(안)': 'gi-platform',
+                '동탄2 유보지 → C32·C33 주상복합·의료복합 용지': 'hs-medical',
+                '동탄2 의료복합단지 · (가칭)고려대학교 동탄병원': 'hs-medical'}
     for i, p in enumerate(evidence['plans']):
         plans.append({
             'id': f'plan-{i + 1}', 'city': p['city'], 'year': p['year'], 'stage': p['stage'],

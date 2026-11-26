@@ -1030,7 +1030,7 @@
       <div class="section-head" style="margin-top:14px"><h3>개발 거점과 거리</h3><span class="note">${esc(refLabel())} 기준 · 직선거리</span></div>
       ${nodeCards}
       <p class="foot-note">거리는 두 좌표 사이의 대권 직선거리입니다. 도로 이동거리·통행시간이 아닙니다. 지도 위 축선은 거점을 잇는 표시용 직선이며, 계획 도로·철도·경계의 실제 선형은 원문 도면을 확보하지 못해 그리지 않았습니다.</p>
-      <button class="btn ghost" id="fit-all" style="width:100%;margin-top:6px">네 거점을 한 화면에 보기</button>`;
+      <button class="btn ghost" id="fit-all" style="width:100%;margin-top:6px">거점 ${L.nodes.length}곳을 한 화면에 보기</button>`;
   }
 
   function renderAuction() {
@@ -1291,7 +1291,7 @@
         </div>
         <p class="meta" id="adapter-msg">인증키 없이도 계산기는 그대로 쓸 수 있습니다.</p>
       </div>
-      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. 경·공매 값은 시범 샘플이고, 계획 거리·단계는 기준일 2026-11-25 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>`;
+      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. 경·공매 값은 시범 샘플이고, 계획 거리·단계는 기준일 ${esc(L.evidenceChecked)} 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>`;
     recalcValue();
     renderValuePlans();
   }
@@ -2029,7 +2029,7 @@ way["natural"~"^(wood|water)$"](${a});
         note(`<b>범위 안내</b> · 검색 결과가 화성시·용인시 밖입니다. 지도는 그대로 표시하지만, 계획·경공매 목록은 화성·용인 자료입니다.`, false);
       }
     } catch (e) {
-      note(`<b>지도를 만들지 못했습니다.</b> ${esc(e.message)} · 저장된 네 구역(동탄역·용인시청·플랫폼시티·반도체 클러스터)은 그대로 열립니다.`, true);
+      note(`<b>지도를 만들지 못했습니다.</b> ${esc(e.message)} · 저장된 프리셋 ${Object.keys(L.zones).length}구역은 그대로 열립니다.`, true);
       status('주변 지도 조회 실패');
     } finally {
       S.busy = false;

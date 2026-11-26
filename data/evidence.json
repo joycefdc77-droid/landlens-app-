@@ -1,5 +1,5 @@
 {
-  "checked": "2026-11-25",
+  "checked": "2026-11-26",
   "locations": {
     "hs": {
       "city": "화성시",
@@ -147,6 +147,58 @@
         ]
       ],
       "mentionedLocation": "yi"
+    },
+    {
+      "city": "hs",
+      "year": 2030,
+      "stage": "확정",
+      "event": "개발계획·실시계획 변경 고시",
+      "date": "2024-10-25",
+      "name": "동탄2 유보지 → C32·C33 주상복합·의료복합 용지",
+      "scope": "동탄2 유보지1·2·3 일원",
+      "ref": "국토교통부 고시 제2024-557호 (지구 지정 9차·개발계획 23차·실시계획 24차 변경)",
+      "detail": "유보지의 절반이 주상복합용지 C32(2,123세대)·C33(2,159세대)로, 4분의 1은 초·중학교 용지, 4분의 1은 의료지원형 도시지원시설용지로 바뀌었습니다. 이 고시로 종합병원과 주상복합을 한 묶음으로 공급하는 패키지형 개발의 근거가 마련됐습니다.",
+      "sources": [
+        [
+          "인천일보 · 화성동탄2 변경 고시(2024-10-27)",
+          "https://www.incheonilbo.com/news/articleView.html?idxno=1269246"
+        ],
+        [
+          "화성특례시 · 종합병원 유치 추진 실적(2026)",
+          "https://www.hscity.go.kr/component/resrce/file/ND_resrceFileDownload.do?fileSn=1&resrceSn=2064&resrceVer=1"
+        ]
+      ],
+      "mentionedLocation": "hd"
+    },
+    {
+      "city": "hs",
+      "year": 2035,
+      "stage": "추진",
+      "event": "6자 업무협약",
+      "date": "2026-03-18",
+      "name": "동탄2 의료복합단지 · (가칭)고려대학교 동탄병원",
+      "scope": "여울동 320 일원 4개 블록 192,971㎡",
+      "ref": "화성특례시·LH·고려대의료원·컨소시엄 대표사 6자 협약 (2026-03-18)",
+      "detail": "700병상·26개 진료과목 병원과 회복기 재활병원·노인복지주택을 함께 짓는 의료복합단지입니다. 2025년 11월 우선협상대상자 선정, 2026년 1월 사업협약, 2월 PFV(동탄메디원시티) 설립, 3월 토지매매계약·보건복지부 사전 승인을 거쳤고 2031년 착공·2035년 개원이 목표입니다. 총 토지 공급가는 약 8,884억원이며 C32·C33 주상복합 4,282세대 개발이익으로 병원 건립비를 보전하는 구조입니다.",
+      "sources": [
+        [
+          "화성특례시 · 고려대학교 동탄병원 건립 업무협약 보도자료(2026-03-18)",
+          "https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1051&q_bbscttSn=20260318180607947&q_deptCode=55306620000"
+        ],
+        [
+          "경기일보 · 고대 동탄병원 업무협약(2026-03-18)",
+          "https://www.kyeonggi.com/article/20260318580324"
+        ],
+        [
+          "B tv 뉴스 · 2031년 착공·2035년 개원 목표(2026-07-14)",
+          "https://news.skbroadband.com/news/articleView.html?idxno=232095"
+        ],
+        [
+          "뉴스프리존 · 동탄2 병원 건립 재원·이행보장 지적(2026-11-16)",
+          "https://www.newsfreezone.co.kr/news/articleView.html?idxno=719621"
+        ]
+      ],
+      "mentionedLocation": "hd"
     }
   ]
 }
