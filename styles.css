@@ -463,6 +463,22 @@ ul.tight li::marker{color:var(--ink3)}
 .adapter-row input:focus{outline:none;border-color:rgba(56,189,248,.5);background:rgba(21,44,78,.9)}
 .adapter-row input:-webkit-autofill{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 1000px var(--card2) inset;caret-color:var(--ink)}
 
+/* ───────────── B2B 리포트 · 인쇄 버튼 (투자가치) ───────────── */
+.report-bar{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.report-btn{width:100%;height:46px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:13.5px}
+.report-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.report-hint{margin:0;font-size:11px;color:var(--ink3);line-height:1.6;letter-spacing:-.01em}
+.report-hint b{color:var(--ink2);font-weight:700}
+.report-tag{display:inline-block;margin-right:5px;padding:1px 8px;border-radius:999px;font-size:10px;font-weight:800;
+  color:var(--gold);background:var(--gold-soft);border:1px solid rgba(229,197,146,.24);vertical-align:1px}
+
+/* 면책 고지 — 화면을 가리는 경고 상자가 아니라 리포트 하단의 차분한 고지 */
+.disclaimer{margin:20px 0 4px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--card2)}
+.disclaimer-k{display:flex;align-items:center;gap:8px;margin:0;font-size:11px;font-weight:800;letter-spacing:.02em;color:var(--ink2)}
+.disclaimer-k::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--gold);flex:0 0 auto}
+.disclaimer-body{margin:10px 0 0;font-size:11.5px;line-height:1.9;color:var(--ink3);letter-spacing:-.005em}
+.disclaimer-meta{margin:8px 0 0;font-size:10.5px;color:var(--ink3);opacity:.78}
+
 /* 로딩 */
 .loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(4,11,22,.62);backdrop-filter:blur(6px)}
 .loading[hidden]{display:none}
@@ -536,4 +552,104 @@ ul.tight li::marker{color:var(--ink3)}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important}
+}
+
+/* ───────────── B2B 인쇄·PDF 리포트 (A4) ─────────────
+   화면에서는 감춰 두고, 인쇄(‘리포트 PDF / 인쇄’)에서만 지도·컨트롤을 모두 빼고
+   흰 바탕·검은 글씨의 A4 리포트 한 장으로 출력한다. */
+.print-report{display:none}
+
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{height:auto !important;overflow:visible !important;background:#fff !important;color:#111 !important;min-width:0 !important}
+  body{font-size:10.5pt}
+  #app{display:none !important}
+  .print-report{
+    display:block !important;color:#111;
+    font:10.2pt/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,sans-serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+  .pr-sheet{width:100%;max-width:186mm;margin:0 auto}
+
+  .pr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:5mm;
+    border-bottom:1.6pt solid #0f172a;padding-bottom:3.2mm;margin-bottom:4mm}
+  .pr-brand{flex:0 0 auto;font-size:13pt;font-weight:800;letter-spacing:-.02em;color:#0a1729;white-space:nowrap}
+  .pr-brand span{margin-left:3px;padding:.3mm 1.6mm;border:.5pt solid #94a3b8;border-radius:999px;
+    font-size:6.6pt;font-weight:700;color:#475569;vertical-align:2.6pt}
+  .pr-title{flex:1 1 auto;min-width:0}
+  .pr-title h1{margin:0;font-size:15.5pt;font-weight:800;letter-spacing:-.03em;color:#0a1729;line-height:1.25}
+  .pr-title h1 em{margin-left:2mm;padding:.5mm 2mm;border-radius:1mm;background:#eef2ff;color:#1d4ed8;
+    font-size:7.4pt;font-weight:800;font-style:normal;vertical-align:2pt;white-space:nowrap}
+  .pr-sub{margin:1.2mm 0 0;font-size:8pt;color:#475569}
+  .pr-meta{flex:0 0 auto;min-width:40mm;font-size:7.4pt;color:#334155}
+  .pr-meta div{display:flex;justify-content:space-between;gap:3mm;padding-bottom:.5mm;border-bottom:.4pt dotted #b6c2d1}
+  .pr-meta div+div{margin-top:.7mm}
+  .pr-meta b{font-weight:700;color:#0f172a}
+
+  .pr-sec{margin:0 0 3.6mm;break-inside:avoid;page-break-inside:avoid}
+  .pr-sec h2{display:flex;align-items:baseline;gap:2mm;margin:0 0 1.8mm;
+    font-size:10.4pt;font-weight:800;letter-spacing:-.01em;color:#0a1729}
+  .pr-sec h2::before{content:"";flex:0 0 auto;width:2.4mm;height:2.4mm;border-radius:.5mm;background:#0f172a}
+  .pr-unit{margin-left:auto;font-size:7.2pt;font-weight:700;color:#64748b}
+  .pr-lead{margin:0 0 1.8mm;font-size:8.2pt;color:#334155;line-height:1.55}
+  .pr-lead b{color:#0f172a}
+
+  .pr-kv,.pr-table{width:100%;border-collapse:collapse;font-size:8.3pt}
+  .pr-kv th{width:24mm;padding:1.2mm 2mm;text-align:left;vertical-align:top;font-weight:700;color:#475569;
+    background:#f6f8fb;border:.4pt solid #dbe3ec}
+  .pr-kv td{padding:1.2mm 2mm;vertical-align:top;color:#0f172a;border:.4pt solid #dbe3ec;word-break:break-all}
+  .pr-table th{padding:1.2mm 2mm;text-align:left;font-size:7.6pt;font-weight:700;color:#475569;
+    background:#f6f8fb;border:.4pt solid #dbe3ec}
+  .pr-table td{padding:1.2mm 2mm;vertical-align:top;color:#0f172a;border:.4pt solid #dbe3ec}
+  .pr-price th{width:36mm;text-align:left;font-weight:700;color:#334155;background:#f8fafc}
+  .pr-price td:nth-child(2){width:46mm}
+  .pr-plans td:first-child,.pr-plans th:first-child{width:17mm;white-space:nowrap}
+  .pr-plans th:nth-child(2){width:14mm}
+  .pr-plans th:nth-child(3){width:40mm}
+  .pr-plans th:last-child{width:13mm}
+  .pr-num{font-variant-numeric:tabular-nums;font-weight:700}
+  .pr-man{margin-left:1mm;font-size:7.4pt;font-weight:600;color:#64748b;white-space:nowrap}
+  .pr-sub2{margin:0;font-size:7.4pt;color:#64748b;line-height:1.5}
+  .pr-stage{display:inline-block;padding:.2mm 1.6mm;border:.4pt solid #cbd5e1;border-radius:999px;
+    font-size:7pt;font-weight:800;color:#334155;white-space:nowrap}
+
+  .pr-score{display:flex;align-items:center;gap:4mm;margin-top:2.2mm;padding:2.2mm 3mm;
+    border:.4pt solid #dbe3ec;border-radius:1.2mm;background:#f8fafc;break-inside:avoid}
+  .pr-score>b{flex:0 0 auto;font-size:18pt;font-weight:800;letter-spacing:-.04em;color:#0a1729;line-height:1}
+  .pr-score>b span{font-size:7.8pt;font-weight:700;color:#64748b;margin-left:.4mm}
+  .pr-score>div{flex:1 1 auto;min-width:0}
+  .pr-verdict{margin:0 0 1mm;font-size:8.3pt;font-weight:700;color:#0f172a}
+  .pr-bar{height:1.3mm;border-radius:1mm;background:#e2e8f0;overflow:hidden;margin-bottom:.9mm}
+  .pr-bar i{display:block;height:100%;background:#0f172a}
+
+  .pr-city{margin-top:2mm;font-size:8pt;color:#334155}
+  .pr-city b{display:block;margin-bottom:.6mm;font-size:7.6pt;color:#475569}
+  .pr-city ul{margin:0;padding-left:4mm}
+  .pr-city li{margin:.4mm 0;line-height:1.5}
+
+  .pr-src{margin:1mm 0 0;padding-left:5mm;column-count:2;column-gap:6mm;font-size:7pt;color:#334155}
+  .pr-src li{margin:0 0 1.2mm;line-height:1.45;break-inside:avoid}
+  .pr-src span{font-weight:600;color:#1e293b}
+  .pr-url{font-weight:400;color:#64748b;word-break:break-all}
+
+  .pr-lines{list-style:none;margin:0;padding:0}
+  .pr-lines li{height:7.5mm;border-bottom:.4pt solid #cbd5e1}
+  .pr-sign-line{display:flex;align-items:baseline;gap:1.5mm;margin:2.6mm 0 0;font-size:7.8pt;color:#475569}
+  .pr-sign-line span{flex:0 0 34mm;border-bottom:.4pt solid #94a3b8}
+
+  .pr-checks{list-style:none;margin:0;padding:0;display:grid;gap:1.3mm}
+  .pr-checks li{display:flex;align-items:flex-start;gap:2mm;font-size:8.2pt;line-height:1.5;color:#334155}
+  .pr-checks b{color:#0f172a}
+  .pr-box{flex:0 0 auto;display:inline-grid;place-items:center;width:3.4mm;height:3.4mm;margin-top:.5mm;
+    border:.5pt solid #94a3b8;border-radius:.6mm;font-size:6.8pt;font-weight:800;color:#0f172a}
+
+  .pr-foot{margin-top:2.6mm;padding-top:2.2mm;border-top:.8pt solid #0f172a;break-inside:avoid;page-break-inside:avoid}
+  .pr-disclaimer{margin:0;font-size:7.6pt;font-weight:600;line-height:1.65;color:#1e293b}
+  .pr-sign{display:flex;flex-wrap:wrap;gap:.6mm 2.5mm;margin-top:1.8mm;font-size:7.4pt;color:#334155}
+  .pr-sign b{font-weight:800;color:#0a1729}
+  .pr-sign span{color:#64748b}
+}
+
+@media print and (max-width:430px){
+  .pr-title h1{font-size:13pt}
 }

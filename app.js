@@ -1270,6 +1270,13 @@
       <div class="val-links">
         ${(L.auction.official || []).map(([n, u]) => `<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}
       </div>
+      <div class="report-bar">
+        <button type="button" class="btn primary report-btn" data-val="print">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+          <span>리포트 PDF / 인쇄</span>
+        </button>
+        <p class="report-hint"><span class="report-tag">B2B 상담용</span> A4 리포트로 출력됩니다 · 인쇄 창에서 <b>PDF로 저장</b>을 고르세요</p>
+      </div>
       <div id="val-card"></div>
       <div class="card val-site">
         <div class="row">
@@ -1314,9 +1321,15 @@
         </div>
         <p class="meta" id="adapter-msg">인증키 없이도 계산기는 그대로 쓸 수 있습니다.</p>
       </div>
-      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. 경·공매 값은 시범 샘플이고, 계획 거리·단계는 기준일 ${esc(L.evidenceChecked)} 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>`;
+      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. 경·공매 값은 시범 샘플이고, 계획 거리·단계는 기준일 ${esc(L.evidenceChecked)} 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>
+      <div class="disclaimer" id="val-disclaimer">
+        <p class="disclaimer-k">투자 참고용 안내 · 면책 고지</p>
+        <p class="disclaimer-body">${esc(DISCLAIMER)}</p>
+        <p class="disclaimer-meta">리포트 PDF / 인쇄 시 이 고지가 리포트 하단에 함께 출력됩니다.</p>
+      </div>`;
     recalcValue();
     renderValuePlans();
+    buildPrintReport();
   }
 
   function recalcValue() {
@@ -1473,6 +1486,203 @@
       </div>`;
   }
 
+  /* ══════════════════════ B2B 인쇄·PDF 리포트 ══════════════════════
+     화면과 인쇄가 같은 숫자를 쓰도록, 리포트는 renderValue() 때마다 다시 만든다.
+     화면에서는 숨기고 @media print 에서만 A4 용지로 보인다(styles.css). */
+  const SITE_URL = 'https://landlens-kr.netlify.app';
+  const DISCLAIMER = '본 서비스의 시세·수익률·개발계획 정보는 공개 자료 기반의 참고용 추정치이며, 실제 경·공매 입찰 및 부동산 거래의 최종 판단과 책임은 이용자 본인에게 있습니다. 등기부등본·매각물건명세서·현장 임장을 반드시 별도로 확인하시기 바랍니다.';
+
+  function todayText(d) {
+    const t = d || new Date();
+    const p = (x) => String(x).padStart(2, '0');
+    return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
+  }
+  function wonBoth(n) { // 7억 8,000만원 (78,000만원) — 억원·만원 병기
+    if (n == null || !isFinite(n)) return '—';
+    return wonShort(n) + '<span class="pr-man">(' + Math.round(n / 1e4).toLocaleString('ko-KR') + '만원)</span>';
+  }
+  function distText(km) { return km < 0.05 ? '현재 지점' : kmText(km); }
+  function cut(text, max) {
+    const t = String(text == null ? '' : text);
+    return t.length > max ? t.slice(0, max - 1) + '…' : t;
+  }
+
+  /* evidence.json 에서 온 거점·계획 원문 링크를 중복 없이 모은다. */
+  function reportSources(rows) {
+    const out = [], seen = {};
+    const push = (list) => (list || []).forEach(([name, url]) => {
+      const k = url || name;
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push([name, url]);
+    });
+    rows.forEach((r) => {
+      push(r.n.sources);
+      L.plans.filter((p) => p.mapNode === r.n.id).forEach((p) => push(p.sources));
+    });
+    L.plans.filter((p) => !p.mapNode).forEach((p) => push(p.sources));
+    return out;
+  }
+
+  function reportHTML() {
+    const site = valueSite();
+    const { n, priceScore, planScore, total } = valueScore();
+    const v = S.value;
+    const z = S.zone || {};
+    const s = v.sample;
+    const rows = site
+      ? L.nodes.map((x) => ({ n: x, d: kmBetween([site.lon, site.lat], [x.lon, x.lat]) })).sort((a, b) => a.d - b.d)
+      : [];
+    const near = rows.filter((r) => r.d <= 5);
+    const shown = near.length ? near : rows.slice(0, 3);
+    const cnt = (a, b) => rows.filter((r) => r.d > a && r.d <= b).length;
+    const cityPlans = L.plans.filter((p) => !p.mapNode);
+    const sources = reportSources(shown);
+    const verdict = total == null ? '판정 대기'
+      : total >= 75 ? '긍정 신호 우세' : total >= 55 ? '긍정 신호 일부' : total >= 35 ? '근거 엇갈림' : '근거 약함';
+    const kindTx = site ? (site.source === 'auction' ? '경·공매 물건' : site.source === 'search' ? '검색 지점' : '구역 중심') : '없음';
+    const repNo = 'LL-' + String(v.itemId || (S.zoneKey || 'SITE')).toUpperCase() + '-' + todayText().replace(/-/g, '');
+
+    const priceRows = [
+      ['감정평가액', wonBoth(v.appraisal), '경·공매 감정평가액 (입력값)'],
+      ['예상 낙찰가', wonBoth(v.minPrice), '이번 회차 최저매각가를 낙찰가로 본 값'],
+      ['최근 실거래 시세', wonBoth(v.market), v.marketSample ? '감정가를 시세로 가정한 시범 입력값 · 실거래가 아님' : '직접 입력한 비교 시세'],
+      ['예상 시세차익', n.gain == null ? '—' : (n.gain > 0 ? '+' : '') + wonBoth(n.gain), '최근 시세 − 예상 낙찰가'],
+      ['시세차익률', pct(n.gainRate), '시세차익 ÷ 최근 시세'],
+      ['감정가 대비 할인율', pct(n.discount), '최저매각가가 감정가보다 낮은 폭'],
+      ['투입(낙찰가) 대비 수익률', n.entryRate == null ? '—' : (n.entryRate > 0 ? '+' : '') + pct(n.entryRate), '시세차익 ÷ 최저매각가'],
+      ['손익분기 낙찰가', wonBoth(v.market), '낙찰가가 이 값을 넘으면 입력 시세 기준 차익 0'],
+    ].map(([k, val, note]) => `<tr><th>${esc(k)}</th><td class="pr-num">${val}</td><td class="pr-sub2">${esc(note)}</td></tr>`).join('');
+
+    const planRows = shown.map((r) => {
+      const node = r.n;
+      const yr = (node.relatedPlan || '').match(/20\d\d/);
+      return `<tr>
+        <td class="pr-num">${distText(r.d)}</td>
+        <td><span class="pr-stage">${esc(node.stage)}</span></td>
+        <td><b>${esc(node.name)}</b><br><span class="pr-sub2">${esc(node.kicker || '')}</span></td>
+        <td>${esc(cut(node.stageNote, 150))}</td>
+        <td class="pr-num">${yr ? yr[0] : '—'}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5">반경 5km 안에 등록된 계획 거점이 없습니다.</td></tr>';
+
+    const cityList = cityPlans.slice(0, 4).map((p) => `<li><b>${esc(p.name)}</b> · ${p.year ? p.year + ' 목표' : '목표연도 미표기'} · ${esc(p.stage)} · ${esc(p.event)} · ${esc(p.ref)}</li>`).join('');
+    const srcList = sources.slice(0, 12).map(([name, url]) => `<li><span>${esc(name)}</span>${url ? `<br><span class="pr-url">${esc(url)}</span>` : ''}</li>`).join('')
+      || '<li>등록된 원문 링크가 없습니다.</li>';
+
+    return `<article class="pr-sheet">
+      <header class="pr-head">
+        <div class="pr-brand">LandLens<span>0.3</span></div>
+        <div class="pr-title">
+          <h1>투자가치 리포트 <em>B2B 상담용</em></h1>
+          <p class="pr-sub">화성·용인 3D 도시계획 · 경·공매 · 시세차익 참고용 분석</p>
+        </div>
+        <div class="pr-meta">
+          <div><span>기준일</span><b>${esc(L.checked)}</b></div>
+          <div><span>출력일</span><b>${todayText()}</b></div>
+          <div><span>리포트 번호</span><b>${esc(repNo)}</b></div>
+        </div>
+      </header>
+
+      <section class="pr-sec">
+        <h2>1. 대상 물건·지번</h2>
+        <table class="pr-kv">
+          <tbody>
+            <tr><th>물건·지번명</th><td><b>${esc(site ? site.label : '분석 지점 없음')}</b></td></tr>
+            <tr><th>구분</th><td>${esc(kindTx)}${s ? ' · ' + esc(s.channel + ' ' + s.caseNo) : ''}</td></tr>
+            <tr><th>위치·비고</th><td>${esc(site ? site.note : '—')}</td></tr>
+            <tr><th>물건 정보</th><td>${s ? esc(s.kind + ' · ' + s.area + ' · ' + (s.round ? s.round + '회차 · ' : '') + (s.fails != null ? s.fails + '회 유찰 · ' : '') + '입찰 ' + s.date) : '직접 입력값 (시범 샘플 물건 아님)'}</td></tr>
+            <tr><th>구역</th><td>${esc((z.title || '—') + (z.city ? ' · ' + z.city : ''))}</td></tr>
+            <tr><th>주소</th><td>${esc(z.road || z.lot || '—')}</td></tr>
+            <tr><th>좌표</th><td>${site ? site.lon.toFixed(6) + ', ' + site.lat.toFixed(6) + ' (WGS84)' : '—'}</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="pr-sec">
+        <h2>2. 가격 요약 <span class="pr-unit">억원·만원 병기</span></h2>
+        <table class="pr-table pr-price">
+          <tbody>${priceRows}</tbody>
+        </table>
+        <div class="pr-score">
+          <b>${total == null ? '—' : total}<span>/100</span></b>
+          <div>
+            <p class="pr-verdict">${esc(verdict)} · 가격 여력 ${priceScore == null ? '—' : priceScore + '/60'} · 계획 호재 ${planScore == null ? '—' : planScore + '/40'}</p>
+            <div class="pr-bar"><i style="width:${total == null ? 0 : total}%"></i></div>
+            <p class="pr-sub2">점수는 “투자하라/말라”는 판정이 아니라 입력값과 계획 근거의 양을 보여 주는 참고 표시입니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="pr-sec">
+        <h2>3. 반경 내 2030·2040 개발계획·교통 호재</h2>
+        <p class="pr-lead">반경 1km <b>${cnt(-1, 1)}</b>곳 · 1~3km <b>${cnt(1, 3)}</b>곳 · 3~5km <b>${cnt(3, 5)}</b>곳 (확정·추진·검토 포함). 거리는 분석 지점과 계획 거점 좌표 사이의 직선거리이며 도로 이동거리가 아닙니다.</p>
+        <table class="pr-table pr-plans">
+          <thead><tr><th>거리</th><th>단계</th><th>거점·계획</th><th>핵심 변경점</th><th>목표</th></tr></thead>
+          <tbody>${planRows}</tbody>
+        </table>
+        <div class="pr-city"><b>시 전체 계획</b><ul>${cityList || '<li>등록된 시 전체 계획이 없습니다.</li>'}</ul></div>
+        <p class="pr-sub2">2040 도시기본계획의 간선도로망은 원문 도면 좌표가 없어 거리 계산에서 제외했습니다. 필지별 도로 저촉·용도지역은 토지이음에서 확인하십시오.</p>
+      </section>
+
+      <section class="pr-sec">
+        <h2>4. 참고 출처</h2>
+        <p class="pr-sub2">아래 원문 링크는 evidence.json 에 기록한 자료입니다. 링크는 출력 후 직접 열어 대조하십시오.</p>
+        <ol class="pr-src">${srcList}</ol>
+      </section>
+
+      <section class="pr-sec">
+        <h2>5. 입찰 전 확인 항목</h2>
+        <ul class="pr-checks">
+          ${VALUE_CHECKS.map(([k, label, desc]) => `<li><span class="pr-box">${v.checks[k] ? '✓' : ''}</span><span><b>${esc(label)}</b> · ${esc(desc)}</span></li>`).join('')}
+        </ul>
+        <p class="pr-sub2">표시는 이 화면에서 확인한 항목입니다. 실제 확인 결과와 원문 대조는 상담 시 함께 기록하십시오.</p>
+      </section>
+
+      <section class="pr-sec pr-memo">
+        <h2>6. 상담 메모</h2>
+        <ul class="pr-lines"><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+        <p class="pr-sign-line">상담자 <span></span> · 확인일 <span></span></p>
+      </section>
+
+      <footer class="pr-foot">
+        <p class="pr-disclaimer">${esc(DISCLAIMER)}</p>
+        <div class="pr-sign"><b>LandLens</b> · ${SITE_URL}<span>자료 기준일 ${esc(L.checked)} (계획 근거 ${esc(L.evidenceChecked)}) · 지도 데이터 © OpenStreetMap 기여자, ODbL 1.0 · 이 리포트는 상담 참고용이며 원문 대조를 대신하지 않습니다.</span></div>
+      </footer>
+    </article>`;
+  }
+
+  function buildPrintReport() {
+    const el = $('#print-report');
+    if (!el) return;
+    el.innerHTML = reportHTML();
+  }
+
+  function openReport() {
+    buildPrintReport();
+    if (!openReport.baseTitle) openReport.baseTitle = document.title;
+    const baseTitle = openReport.baseTitle;
+    const site = valueSite();
+    document.title = '랜드렌즈 투자가치 리포트' + (site ? ' · ' + site.label : '') + ' · ' + todayText();
+    let done = false;
+    const restore = () => {
+      if (done) return;
+      done = true;
+      document.title = baseTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+    setTimeout(restore, 60000); // 인쇄 창을 닫지 않아도 제목이 남지 않게
+    try {
+      window.print();
+    } catch (e) {
+      restore();
+      status('이 브라우저에서는 인쇄 창을 열 수 없습니다. Ctrl+P(모바일은 공유 → 인쇄)를 눌러 주세요.', 5000);
+      return;
+    }
+    status('A4 리포트를 열었습니다 · 인쇄 창에서 “PDF로 저장”을 고르세요', 4200);
+  }
+
   /* ── 공공데이터 어댑터 (data.go.kr 키를 나중에 꽂는 자리) ── */
   const DATA_GOV_STORE = 'landlens.datagov.key';
   function initDataGovAdapter() {
@@ -1578,6 +1788,10 @@
 
   function handleValueAction(act) {
     const v = S.value;
+    if (act === 'print') {
+      openReport();
+      return;
+    }
     if (act === 'goto') {
       const site = valueSite();
       if (!site || !S.proj) return;
@@ -2250,6 +2464,7 @@ way["natural"~"^(wood|water)$"](${a});
     });
 
     window.addEventListener('hashchange', applyHash);
+    window.addEventListener('beforeprint', buildPrintReport); // Ctrl+P 로 바로 인쇄해도 리포트 본문을 채운다
   }
 
   function setXray(on) {
@@ -2313,6 +2528,7 @@ way["natural"~"^(wood|water)$"](${a});
     window.__landlens = {
       S, L, camera, controls, scene, loadZone, flyTo, applyTheme, setXray, setTab, doSearch,
       valueSite, valueNumbers, valueScore, planCatalyst, analyzeAuction, renderValue,
+      buildPrintReport, openReport, reportHTML,
       dataGov: window.LANDLENS_DATA_GOV_ADAPTER,
     };
   }
