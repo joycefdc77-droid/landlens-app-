@@ -9,7 +9,7 @@ const JUSO = 'https://business.juso.go.kr/addrlink/addrLinkApi.do';
 const VW_SEARCH = 'https://api.vworld.kr/req/search';
 
 async function viaJuso(ctx, q) {
-  const key = ctx.env.JUSO_KEY;
+  const key = (ctx.env.JUSO_KEY || '').trim();
   if (!key) return { items: [], note: 'JUSO_KEY 없음' };
   const u = `${JUSO}?confmKey=${encodeURIComponent(key)}&currentPage=1&countPerPage=10&resultType=json&keyword=${encodeURIComponent(q)}`;
   const { data } = await cachedFetch(ctx, u, 86400);

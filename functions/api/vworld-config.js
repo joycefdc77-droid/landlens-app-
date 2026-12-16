@@ -12,5 +12,5 @@ export async function onRequestGet({ env, request }) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' };
   if (!allowed) return new Response(JSON.stringify({ ok: false, error: { code: 'forbidden', message: '이 사이트 화면에서만 씁니다.' } }), { status: 403, headers });
   if (!env.VWORLD_KEY) return new Response(JSON.stringify({ ok: false, error: { code: 'not_configured', message: 'VWORLD_KEY 없음' } }), { status: 503, headers });
-  return new Response(JSON.stringify({ ok: true, key: env.VWORLD_KEY, domain: env.VWORLD_DOMAIN || url.origin }), { headers });
+  return new Response(JSON.stringify({ ok: true, key: String(env.VWORLD_KEY).trim(), domain: env.VWORLD_DOMAIN || url.origin }), { headers });
 }

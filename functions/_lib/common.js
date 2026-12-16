@@ -53,7 +53,7 @@ export function firstObjArray(o, depth = 0) {
 
 /** 브이월드 공통 파라미터: domain 은 키 발급 때 등록한 서비스 URL 과 같아야 한다 */
 export function vworldBase(env, request) {
-  const key = env.VWORLD_KEY;
+  const key = (env.VWORLD_KEY || '').trim();
   if (!key) return null;
   const domain = env.VWORLD_DOMAIN || new URL(request.url).origin;
   return { key, domain };
