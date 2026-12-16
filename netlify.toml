@@ -1,0 +1,13 @@
+# LandLens · Netlify 설정 (빌드 명령 없음 — 저장소 루트를 그대로 배포)
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# 서버 함수: /api/* → /.netlify/functions/*
+[[redirects]]
+  from = "/api/:fn"
+  to = "/.netlify/functions/:fn"
+  status = 200
