@@ -1,11 +1,11 @@
-# 랜드렌즈 0.3 · LandLens 0.3
+# 랜드렌즈 0.4 · LandLens 0.4
 
-화성시·용인시의 **주소를 3D 실건물 지도**에서 확인하고, 그 자리에서 **2030·2040 도시계획·경·공매 후보·투자가치(시세차익·안전마진)**를 원문 링크와 함께 대조하는 비공개 시범판입니다.
+화성시·용인시의 **주소를 3D 실건물 지도**에서 확인하고, 그 자리에서 **2030·2040 도시계획·경·공매 후보·투자가치(시세차익·안전마진)**를 원문 링크와 함께 대조하는 공개 시범판입니다.
 빌드 단계가 없는 정적 웹 앱이며, `index.html` 하나를 열면 저장된 5구역이 **네트워크 요청 없이 즉시** 뜹니다.
 
 - 기준일 **2026-11-26** (계획·고시 근거) / 지도 데이터 추출일은 화면에 따로 표시합니다.
 - 대상: 화성시, 용인시 · 분석 시계: 현재 ~ 2040년
-- 상태: **비공개 저장소** `joycefdc77-droid/landlens-app-`(branch `main`)에 반영되어 있고, Netlify에 연결해 **https://landlens-kr.netlify.app** 로 배포됩니다(빌드 명령 없음).
+- 상태: 공개 저장소 `joycefdc77-droid/landlens-app-`(branch `main`),  Netlify에 연결해 **https://landlens-kr.netlify.app** 로 배포됩니다(빌드 명령 없음).
 - 화면: **다크 네이비(밤)가 기본**. 오른쪽 위 `낮/밤` 버튼으로 밝은 화면을 오갑니다(`docs/NOTES-UI-REDESIGN.md`).
 
 ---
@@ -16,7 +16,7 @@
 
 ```bash
 cd landlens-app
-python3 -m http.server 8000      # http://localhost:8000
+npx serve .                      # 또는 python3 -m http.server 8000
 ```
 
 - Netlify·GitHub Pages: 이 폴더를 그대로 올리면 됩니다(빌드 명령 없음).
@@ -117,13 +117,20 @@ await LANDLENS_DATA_GOV_ADAPTER.marketPrice({ lawdCd: '41590', dealYmd: '202610'
 
 ## 5. 자료 갱신
 
+Node 18 이상만 있으면 됩니다(Python 도구 `tools/*.py`는 0.3 기록용으로 남겨 둡니다).
+
 ```bash
-python3 tools/bake_osm.py full gi 37.2994354 127.1058484 1500     # 새 구역(건물·도로·철도·면)
-python3 tools/bake_osm.py supplement hs 37.19986205 127.0954914 1600   # 기존 구역 보강
-python3 tools/build_bundle.py                                     # data/bundle.js 생성
+node tools/bake_zone.mjs hs 37.19986205 127.0954914 1000   # 구역 다시 굽기(건물·단지형 건물·도로·철도·역·면) → data/zones.json
+node tools/build_bundle.mjs                                 # data/bundle.js 생성
 ```
 
-`bundle.js`는 앱이 즉시 읽는 묶음 파일입니다(스크립트 태그, fetch 없음). 손으로 고치지 말고 위 스크립트로 다시 만드십시오.
+새 구역을 넣을 때는 `data/places.json`에 구역 정보(`dataFrom: "zones"`)를 먼저 추가합니다.
+
+### 0.4 변경 (S1 · 원본 엔진 이식)
+- 5구역 모두 반경 1km(플랫폼시티 1.5km, 반도체 클러스터 2km)로 다시 구움. 동탄역 건물 31 → 312동, 용인시청 24 → 102동
+- 단지형 건물(OSM multipolygon relation)까지 포함 — 저장 구역과 실시간 검색 모두
+- 높이·층수가 없는 건물을 원본 규칙(아파트 단지·동 번호·판상형 모양 판별, 종류·면적 기준 층수)으로 추정해 세움
+- 건물 카드에 정보 상태 배지(**공식 확인 / 추정 / 미확인**)와 출처·기준일 표시. 공공 자료를 받기 전까지 '공식 확인'은 나오지 않음
 
 ## 6. 검증
 
@@ -150,8 +157,11 @@ app.js                3D 장면·검색·패널 로직
 data/bundle.js        생성된 자료 묶음(앱이 읽는 파일)
 data/*.json           원본 자료(위 표)
 vendor/               Three.js r128 + OrbitControls + MIT 고지
-tools/bake_osm.py     OSM 추출
-tools/build_bundle.py bundle.js 생성
+height.js             건물 높이·층수 판정, 정보 상태 배지 (0.4)
+tools/bake_zone.mjs   구역 데이터 굽기 (Node, 0.4)
+tools/build_bundle.mjs bundle.js 생성 (Node, 0.4)
+tools/bake_osm.py     OSM 추출 (0.3 기록용)
+tools/build_bundle.py bundle.js 생성 (0.3 기록용)
 test/verify.py        브라우저 검증(+ 로컬 서버 test/serve.py)
 test/last-run.json    마지막 검증 결과 원본
 docs/NOTES-0.2.md     설계 결정과 남은 과제 (0.2)

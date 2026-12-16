@@ -653,3 +653,7 @@ ul.tight li::marker{color:var(--ink3)}
 @media print and (max-width:430px){
   .pr-title h1{font-size:13pt}
 }
+
+/* 0.4 정보 상태 표시: 값 옆 출처 한 줄 */
+.fact-src{display:block;font-size:11px;color:var(--ink3);margin-top:2px;line-height:1.35}
+.kv dd .badge{margin-left:4px;vertical-align:1px}

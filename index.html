@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0a1729">
-<title>랜드렌즈 0.3 · 화성·용인 3D 도시계획 지도 + 투자가치 리포트</title>
-<meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획·경·공매·시세차익·투자가치를 원문과 함께 대조하는 랜드렌즈 0.3 시범판입니다.">
+<title>랜드렌즈 0.4 · 화성·용인 3D 도시계획 지도 + 투자가치 리포트</title>
+<meta name="description" content="화성시·용인시 주소를 3D 실건물 지도에서 확인하고, 2030·2040 도시계획·경·공매·시세차익·투자가치를 원문과 함께 대조하는 랜드렌즈 0.4 시범판입니다.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -17,8 +17,8 @@
     <canvas id="scene"></canvas>
     <div id="labels" aria-hidden="true"></div>
     <div id="map-legend" class="legend">
-      <span class="lg"><i class="sw b-known"></i>건물(높이 있음)</span>
-      <span class="lg"><i class="sw b-unknown"></i>높이 미표기</span>
+      <span class="lg"><i class="sw b-known"></i>건물(OSM 높이·층수)</span>
+      <span class="lg"><i class="sw b-unknown"></i>추정 높이</span>
       <span class="lg"><i class="sw sw-road"></i>도로</span>
       <span class="lg"><i class="sw sw-rail"></i>철도·지하철</span>
       <span class="lg"><i class="sw sw-park"></i>공원·녹지</span>
@@ -43,7 +43,7 @@
 
     <header class="brand">
       <div class="brand-row">
-        <h1>랜드렌즈 <span class="ver">0.3</span></h1>
+        <h1>랜드렌즈 <span class="ver">0.4</span></h1>
         <div class="brand-meta">
           <span class="chip chip-date">기준일 2026-11-26</span>
         </div>
@@ -130,6 +130,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="data/bundle.js"></script>
+<script src="height.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

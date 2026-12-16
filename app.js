@@ -1,6 +1,6 @@
-/* 랜드렌즈 0.3 · 3D 실건물 지도 + 2030·2040 계획 + 경·공매 + 투자가치 리포트
+/* 랜드렌즈 0.4 · 3D 실건물 지도 + 2030·2040 계획 + 경·공매 + 투자가치 리포트
    자료: 지도 © OpenStreetMap 기여자 (ODbL 1.0) · Three.js r128 (MIT)
-   참고 구현: muzbox1973/osm-real-buildings-3d-town (MIT, © 2026 GPT PARK) — 구조만 참고해 직접 작성 */
+   일부 코드: muzbox1973/osm-real-buildings-3d-town (MIT, © 2026 GPT PARK) — height.js·joinRings 등, NOTICE.md 참고 */
 (function () {
   'use strict';
 
@@ -419,20 +419,17 @@
     const pickList = [];
     const grid = new Map();
     const cell = 120;
-    d.forEach((b) => {
-      const ring = toXY(b.ring);
-      if (ring.length < 3) return;
-      let h = b.height;
-      let estimated = false;
-      if (!h) {
-        if (b.levels && b.levels > 0) h = Math.min(b.levels * 3.3, 220);
-        else { h = 6; estimated = true; }
-      }
-      h = clamp(h, 2.5, 480);
+    // 높이·층수 판정(태그 → 추정, 상태 배지) — height.js
+    const resAreas = (zone.areas || []).filter((a) => a.kind === 'residential' && a.ring && a.ring.length > 2)
+      .map((a) => ({ kind: a.kind, name: a.name, ring: toXY(a.ring) }));
+    const assessed = window.LandLensHeight.assess(
+      d.map((b) => ({ b, ring: toXY(b.ring) })).filter((it) => it.ring.length >= 3), resAreas);
+    assessed.forEach((it) => {
+      const b = it.b, ring = it.ring, h = it.h, estimated = !it.tagged;
       const geo = extrudeBuilding(ring, h, 0);
       if (!geo) return;
       const parts = splitGroups(geo);
-      const known = !!b.height;
+      const known = it.tagged;
       const roofB = known ? bKnownRoof : bUnkRoof;
       const sideB = known ? bKnown : bUnk;
       parts.roof.forEach((arr) => pushArr(roofB, arr));
@@ -441,7 +438,7 @@
       ring.forEach(([x, z]) => { cx += x; cz += z; bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z); });
       cx /= ring.length; cz /= ring.length;
       note(bx0, bz0); note(bx1, bz1);
-      const item = { b, cx, cz, bbox: [bx0, bx1, bz0, bz1], h, estimated, ring };
+      const item = { b, cx, cz, bbox: [bx0, bx1, bz0, bz1], h, estimated, ring, t: it.t, floors: it.floors, height: it.height };
       pickList.push(item);
       for (let gx = Math.floor(bx0 / cell); gx <= Math.floor(bx1 / cell); gx++) {
         for (let gz = Math.floor(bz0 / cell); gz <= Math.floor(bz1 / cell); gz++) {
@@ -873,22 +870,24 @@
     return inside;
   }
   function showInspector(it) {
-    const b = it.b;
-    const heightLine = b.height
-      ? `${b.height} m <span class="badge confirm">높이 태그</span>`
-      : (b.levels ? `${b.levels}층 × 3.3 m ≈ ${it.h.toFixed(0)} m <span class="badge neutral">층수 태그</span>`
-        : `${it.h.toFixed(0)} m <span class="badge unknown">높이 미표기 · 표시 높이</span>`);
+    const b = it.b, HB = window.LandLensHeight;
+    const hf = it.height || { value: it.h, status: 'estimated', source: '' };
+    const ff = it.floors || { value: null, status: 'unknown', source: '층수 자료 없음' };
+    const fact = (txt, f) => `${txt} ${HB.badge(f)}<span class="fact-src">${esc(f.source || '')}${f.asOf ? ' · ' + esc(f.asOf) : ''}</span>`;
     const ll = lonLatOf(it.cx, it.cz);
+    const isRel = /^r/.test(String(b.id));
+    const osmUrl = `https://www.openstreetmap.org/${isRel ? 'relation' : 'way'}/${esc(String(b.id).replace(/^r/, '').replace(/-\d+$/, ''))}`;
     $('#insp-body').innerHTML = `
       <h3>${esc(b.name || '이름 미표기 건물')}</h3>
-      <p class="sub">OSM way ${esc(b.id)} · 최근 편집 ${esc(b.date || '미표기')}</p>
+      <p class="sub">OSM ${isRel ? 'relation' : 'way'} ${esc(b.id)} · 최근 편집 ${esc(b.date || '미표기')}</p>
       <dl class="kv">
-        <dt>높이</dt><dd>${heightLine}</dd>
-        <dt>건물 종류</dt><dd>${esc(b.kind || '미표기')}</dd>
+        <dt>층수</dt><dd>${fact(ff.value ? ff.value + '층' : '층수 미확인', ff)}</dd>
+        <dt>높이</dt><dd>${fact('약 ' + Math.round(hf.value) + ' m', hf)}</dd>
+        <dt>건물 종류</dt><dd>${esc(HB.KIND_KO[it.t] || '기타')} <span class="fact-src">OSM building=${esc(b.kind || '미표기')}</span></dd>
         <dt>중심 좌표</dt><dd>${ll[1].toFixed(6)}, ${ll[0].toFixed(6)}</dd>
       </dl>
-      <div class="warn">커뮤니티(OSM) 자료입니다. 공적 확인 높이·건축물대장 값이 아니며, 규제·경계 판단의 근거로 쓰지 않습니다.</div>
-      <div class="srcs"><a class="src" href="https://www.openstreetmap.org/way/${esc(b.id)}" target="_blank" rel="noopener">OSM에서 보기</a></div>`;
+      <div class="warn">공식 확인 값이 아닙니다. 높이·층수는 커뮤니티(OSM) 자료 또는 LandLens 추정이며, 규제·경계·가치 판단의 근거로 쓰지 마세요. 공식 값은 건축물대장(세움터)에서 확인하세요.</div>
+      <div class="srcs"><a class="src" href="${osmUrl}" target="_blank" rel="noopener">OSM에서 보기</a></div>`;
     $('#inspector').hidden = false;
   }
   function hideInspector() { $('#inspector').hidden = true; }
@@ -958,7 +957,7 @@
     const el = $('#zone-head');
     const badges = [];
     badges.push(`<span class="badge neutral">OSM 실데이터</span>`);
-    if (c && c.heightTagged != null) badges.push(`<span class="badge neutral">높이 태그 ${c.heightTagged}동</span>`);
+    if (c && c.heightTagged != null) badges.push(`<span class="badge neutral">높이·층수 태그 ${c.heightTagged}동</span>`);
     if (z.live) badges.push(`<span class="badge progress">실시간 검색</span>`);
     const addr = S.target
       ? `<p class="zone-addr"><span class="k">검색 지점</span>${esc(S.target.label)}</p>
@@ -1572,7 +1571,7 @@
 
     return `<article class="pr-sheet">
       <header class="pr-head">
-        <div class="pr-brand">LandLens<span>0.3</span></div>
+        <div class="pr-brand">LandLens<span>0.4</span></div>
         <div class="pr-title">
           <h1>투자가치 리포트 <em>B2B 상담용</em></h1>
           <p class="pr-sub">화성·용인 3D 도시계획 · 경·공매 · 시세차익 참고용 분석</p>
@@ -1906,7 +1905,7 @@
           <li>경·공매 물건과 위치는 시범 샘플입니다. 실제 물건·필지는 법원경매정보·온비드·토지이음에서 확인하십시오.</li>
         </ul>
       </div>
-      <p class="foot-note">랜드렌즈 0.3 · 데이터 묶음 생성 ${esc(L.generated)} · 이 화면은 비공개 시범판이며 외부 배포 전 검토가 필요합니다.</p>`;
+      <p class="foot-note">랜드렌즈 0.4 · 데이터 묶음 생성 ${esc(L.generated)} · 이 화면은 공개 시범판입니다.</p>`;
   }
 
   function offsetPoint(center, offset) { // [동쪽 m, 북쪽 m]
@@ -2107,6 +2106,7 @@
     const a = `around:${r},${lat.toFixed(6)},${lon.toFixed(6)}`;
     return `[out:json][timeout:70];(
 way["building"](${a});
+relation["building"]["type"="multipolygon"](${a});
 way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](${a});
 way["railway"~"^(rail|subway|light_rail|monorail|tram)$"](${a});
 node["railway"="station"](around:${Math.round(r * 1.1)},${lat.toFixed(6)},${lon.toFixed(6)});
@@ -2136,6 +2136,15 @@ way["natural"~"^(wood|water)$"](${a});
         if (t.railway === 'station') {
           out.stations.push({ id: String(el.id), name: t.name || '', lat: el.lat, lon: el.lon, kind: t.station || 'rail' });
         }
+        continue;
+      }
+      if (el.type === 'relation') { // 단지형 건물(multipolygon) 외곽 고리
+        if (t.building) joinRings(el.members || []).forEach((ring, i) => {
+          if (ringAreaM2(ring) < minArea) return;
+          const h = parseFloat(t.height), lv = parseFloat(t['building:levels']);
+          out.buildings.push({ id: 'r' + el.id + (i ? '-' + i : ''), name: t.name || '', height: h > 0 ? h : null,
+            levels: lv > 0 ? lv : null, kind: t.building || 'yes', date: (el.timestamp || '').slice(0, 10), ring });
+        });
         continue;
       }
       const gm = el.geometry;
@@ -2179,6 +2188,25 @@ way["natural"~"^(wood|water)$"](${a});
     out.areas.sort((a, b) => ringAreaM2(b.ring) - ringAreaM2(a.ring));
     out.areas = out.areas.slice(0, 130);
     return out;
+  }
+  /* relation 외곽(outer) 조각을 이어 닫힌 고리로 */
+  function joinRings(members) {
+    const segs = members.filter((m) => m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length > 1)
+      .map((m) => m.geometry.map((p) => [p.lon, p.lat]));
+    const k = (p) => p[0] + ',' + p[1], rings = [];
+    while (segs.length) {
+      let cur = segs.shift(), guard = 0;
+      while (k(cur[0]) !== k(cur[cur.length - 1]) && guard++ < 500) {
+        const end = k(cur[cur.length - 1]);
+        const i = segs.findIndex((sg) => k(sg[0]) === end || k(sg[sg.length - 1]) === end);
+        if (i < 0) break;
+        let sg = segs.splice(i, 1)[0];
+        if (k(sg[0]) !== end) sg = sg.slice().reverse();
+        cur = cur.concat(sg.slice(1));
+      }
+      if (cur.length >= 4 && k(cur[0]) === k(cur[cur.length - 1])) rings.push(cur.slice(0, -1));
+    }
+    return rings;
   }
   function areaKindOf(t) {
     const lei = t.leisure;
@@ -2238,7 +2266,7 @@ way["natural"~"^(wood|water)$"](${a});
           [live.origin, live.url || 'https://www.openstreetmap.org/copyright'],
           ['OpenStreetMap 저작권', 'https://www.openstreetmap.org/copyright'],
         ],
-        counts: { buildings: parsed.buildings.length, roads: parsed.roads.length, rails: parsed.rails.length, stations: parsed.stations.length, areas: parsed.areas.length, heightTagged: parsed.buildings.filter((b) => b.height).length },
+        counts: { buildings: parsed.buildings.length, roads: parsed.roads.length, rails: parsed.rails.length, stations: parsed.stations.length, areas: parsed.areas.length, heightTagged: parsed.buildings.filter((b) => b.height || b.levels).length },
         buildings: parsed.buildings, roads: parsed.roads, rails: parsed.rails, stations: parsed.stations, areas: parsed.areas,
         fetched: new Date().toISOString().slice(0, 10),
         source: live.url + ' · 실시간 조회 ' + new Date().toISOString(),

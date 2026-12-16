@@ -7,25 +7,39 @@
       "label": "화성 동탄역",
       "short": "동탄역",
       "title": "SRT·GTX-A 동탄역 일대",
-      "center": [127.0954914, 37.19986205],
+      "center": [
+        127.0954914,
+        37.19986205
+      ],
       "centerNote": "화성시 문화관광재단 관광안내소 등록 좌표",
-      "dataFrom": "maps",
+      "dataFrom": "zones",
       "camera": 900,
       "road": "경기도 화성시 동탄구 동탄역로 151",
       "lot": "경기도 화성시 동탄구 오산동 967-164 · 자료 당시 지번",
       "change": {
         "text": "2026년 3월 1일 오산동이 폐지되고 여울동이 신설되었습니다. 이 주소의 현행 필지번호는 대조 전이라 옛 지번으로 표시합니다.",
         "date": "2026-03-01",
-        "sources": [["행정안전부 · 관할구역 변경", "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=124059"]]
+        "sources": [
+          [
+            "행정안전부 · 관할구역 변경",
+            "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=124059"
+          ]
+        ]
       },
       "limits": [
-        "건물 31동은 이 버전에 단일 외곽선으로 포함한 수량입니다. 시가지 전체 건물 통계가 아닙니다.",
-        "높이 태그가 있는 24동만 실제 높이로 세우고, 나머지는 시각화용 기본 높이로 표시하며 '높이 미표기'로 적습니다.",
+        "건물 수는 반경 1km 안 OpenStreetMap에 등록된 건물만 셉니다(단지 안 동·관계형 외곽선 포함). 시가지 전체 건물 통계가 아닙니다.",
+        "높이·층수 태그가 있는 건물은 그 값으로, 없는 건물은 종류·면적 기준 추정 층수로 세우고 '추정'으로 표시합니다.",
         "관광안내소 좌표는 등록 좌표이고, 옛 지번을 현행 필지로 자동 환산하지 않습니다."
       ],
       "sources": [
-        ["화성시 문화관광재단 · 관광안내소 표준데이터", "https://www.data.go.kr/data/15013112/standard.do"],
-        ["화성시 · 2040 도시기본계획 승인 발표", "https://www.hscity.go.kr/www/gnews/BD_selectGnewsBodoDetail.do?q_beCode=S017&q_caCode=68482"]
+        [
+          "화성시 문화관광재단 · 관광안내소 표준데이터",
+          "https://www.data.go.kr/data/15013112/standard.do"
+        ],
+        [
+          "화성시 · 2040 도시기본계획 승인 발표",
+          "https://www.hscity.go.kr/www/gnews/BD_selectGnewsBodoDetail.do?q_beCode=S017&q_caCode=68482"
+        ]
       ]
     },
     "yi": {
@@ -34,19 +48,28 @@
       "label": "용인 시청",
       "short": "용인시청",
       "title": "용인시청 · 삼가동 556 일원",
-      "center": [127.1776672, 37.2411184],
+      "center": [
+        127.1776672,
+        37.2411184
+      ],
       "centerNote": "OSM 용인시청 건물 외곽선 중심(way 778037211)",
-      "dataFrom": "maps",
+      "dataFrom": "zones",
       "camera": 800,
       "road": "경기도 용인시 처인구 중부대로 1199",
       "lot": "경기도 용인시 처인구 삼가동 556",
       "limits": [
-        "건물 24동, 높이 태그 4동입니다. 단일 외곽선 기준입니다.",
+        "건물은 반경 1km 안 OSM 등록 건물입니다. 높이·층수 태그가 없는 건물은 추정 층수로 세우고 '추정'으로 표시합니다.",
         "삼가동 556 일원은 고시문에 언급된 지번이며, 개별 필지의 편입 면적과 경계는 조사·도면 대조 전까지 미확인입니다."
       ],
       "sources": [
-        ["용인시청 · 찾아오시는 길", "https://www.yongin.go.kr/home/yiIf/yiIfHall/yiIfHall03.jsp"],
-        ["용인시 · 토지이음 고시 제2026-136호", "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=633533"]
+        [
+          "용인시청 · 찾아오시는 길",
+          "https://www.yongin.go.kr/home/yiIf/yiIfHall/yiIfHall03.jsp"
+        ],
+        [
+          "용인시 · 토지이음 고시 제2026-136호",
+          "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=633533"
+        ]
       ]
     },
     "gi": {
@@ -55,7 +78,10 @@
       "label": "용인 플랫폼시티",
       "short": "플랫폼시티",
       "title": "플랫폼시티 · GTX-A 구성역 일대",
-      "center": [127.1058484, 37.2994354],
+      "center": [
+        127.1058484,
+        37.2994354
+      ],
       "centerNote": "GTX-A 구성역 인근 지오코딩 지점(사업 구역 중심이 아님)",
       "dataFrom": "zones",
       "camera": 1000,
@@ -63,11 +89,17 @@
       "lot": "용인시 기흥구 보정동·마북동·신갈동, 수지구 상현동·풍덕천동 일원 2,728,868.9㎡",
       "limits": [
         "사업 구역 경계는 이 화면에 도형으로 표시하지 않았습니다. 경계·면적은 개발계획 고시 도면과 조서로 확인해야 합니다.",
-        "건물은 OSM 자료이며 높이 태그가 없는 건물은 시각화용 기본 높이로 표시합니다."
+        "건물은 OSM 자료이며 높이·층수 태그가 없는 건물은 종류·면적 기준 추정 층수로 표시합니다('추정' 표시)."
       ],
       "sources": [
-        ["용인시청 · 플랫폼시티 도시개발사업", "http://www.yongin.go.kr/home/www/www09/www09_02/www09_02_02/www09_02_02_19.jsp"],
-        ["경기도 뉴스 · 플랫폼시티 착공(2025-03-11)", "https://gnews.gg.go.kr/briefing/brief_gongbao_view.do?BS_CODE=s017&number=65088"]
+        [
+          "용인시청 · 플랫폼시티 도시개발사업",
+          "http://www.yongin.go.kr/home/www/www09/www09_02/www09_02_02/www09_02_02_19.jsp"
+        ],
+        [
+          "경기도 뉴스 · 플랫폼시티 착공(2025-03-11)",
+          "https://gnews.gg.go.kr/briefing/brief_gongbao_view.do?BS_CODE=s017&number=65088"
+        ]
       ]
     },
     "ws": {
@@ -76,7 +108,10 @@
       "label": "처인 반도체 클러스터",
       "short": "반도체 클러스터",
       "title": "용인 반도체 클러스터 · 원삼",
-      "center": [127.3079847, 37.1772928],
+      "center": [
+        127.3079847,
+        37.1772928
+      ],
       "centerNote": "원삼면 고당리 일대 지오코딩 지점",
       "dataFrom": "zones",
       "camera": 1400,
@@ -87,8 +122,14 @@
         "부지가 조성공사 구역이라 OSM 건물이 적습니다. 건물 수를 개발 규모로 읽지 마십시오."
       ],
       "sources": [
-        ["용인일반산업단지(주) · 사업개요", "http://www.yigic.com/business_overview.php"],
-        ["용인 반도체클러스터 관리기본계획 고시(토지이음)", "http://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=517604"]
+        [
+          "용인일반산업단지(주) · 사업개요",
+          "http://www.yigic.com/business_overview.php"
+        ],
+        [
+          "용인 반도체클러스터 관리기본계획 고시(토지이음)",
+          "http://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=517604"
+        ]
       ]
     },
     "hd": {
@@ -97,7 +138,10 @@
       "label": "동탄 C32·C33",
       "short": "동탄 C32·C33",
       "title": "동탄2 의료복합 · (가칭)고려대 동탄병원",
-      "center": [127.10146, 37.18773],
+      "center": [
+        127.10146,
+        37.18773
+      ],
       "centerNote": "카카오 지번 검색 '여울동 320'(구 오산동 320 · 의료·도시지원시설 용지) 지점. LH 공모 위치도의 4개 블록 배치와 대조했고, 필지 경계는 아님",
       "dataFrom": "zones",
       "camera": 950,
@@ -106,18 +150,32 @@
       "change": {
         "text": "2026년 3월 1일 오산동이 폐지되고 여울동이 신설되었습니다. 옛 지번 오산동 320은 여울동 320으로 안내되며, 사업지의 현행 필지번호는 지구단위계획 결정도 대조 전입니다.",
         "date": "2026-03-01",
-        "sources": [["행정안전부 · 관할구역 변경", "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=124059"]]
+        "sources": [
+          [
+            "행정안전부 · 관할구역 변경",
+            "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=124059"
+          ]
+        ]
       },
       "limits": [
         "사업지 4개 블록의 경계를 이 화면에 도형으로 표시하지 않았습니다. 192,971㎡와 블록별 면적은 국토교통부 고시 제2024-557호 결정조서 값이고, 경계·지번은 지구단위계획 결정도로 확인해야 합니다.",
         "지도 중심은 지번 검색 지점과 LH 위치도 배치를 대조한 추정값입니다. 검색 지번의 필지 경계가 아닙니다.",
-        "사업지가 아직 나대지·공사 준비 구간이라 그 자리에는 건물이 거의 없습니다. 화면의 건물은 주변 기존 단지·상가·골프장 시설이며, 높이 태그가 없는 건물은 시각화용 기본 높이로 표시합니다.",
+        "사업지가 아직 나대지·공사 준비 구간이라 그 자리에는 건물이 거의 없습니다. 화면의 건물은 주변 기존 단지·상가·골프장 시설이며, 높이·층수 태그가 없는 건물은 추정 층수로 표시합니다.",
         "2026년 11월 기준 공식 분양공고는 확인되지 않았습니다. 2024년 공모 자료의 분양(2027년경)·입주(2030년경) 예상은 확정 일정이 아닙니다."
       ],
       "sources": [
-        ["한국토지주택공사 · 종합병원 건립 패키지형 개발사업 사업자공모(2024-11-18)", "https://www.lh.or.kr/gallery.es?act=view&bid=0003&list_no=11638&mid=a10502000000"],
-        ["화성특례시 · 고려대학교 동탄병원 건립 업무협약 보도자료(2026-03-18)", "https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1051&q_bbscttSn=20260318180607947&q_deptCode=55306620000"],
-        ["인천일보 · 화성동탄2 개발계획(23차)·실시계획(24차) 변경 고시 보도(2024-10-27)", "https://www.incheonilbo.com/news/articleView.html?idxno=1269246"]
+        [
+          "한국토지주택공사 · 종합병원 건립 패키지형 개발사업 사업자공모(2024-11-18)",
+          "https://www.lh.or.kr/gallery.es?act=view&bid=0003&list_no=11638&mid=a10502000000"
+        ],
+        [
+          "화성특례시 · 고려대학교 동탄병원 건립 업무협약 보도자료(2026-03-18)",
+          "https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1051&q_bbscttSn=20260318180607947&q_deptCode=55306620000"
+        ],
+        [
+          "인천일보 · 화성동탄2 개발계획(23차)·실시계획(24차) 변경 고시 보도(2024-10-27)",
+          "https://www.incheonilbo.com/news/articleView.html?idxno=1269246"
+        ]
       ]
     }
   }
