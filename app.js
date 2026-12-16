@@ -566,6 +566,7 @@
     /* 11) 검색 지점 핀·링 */
     if (S.target) drawTarget();
     drawAnalysisPin();
+    drawParcel();
 
     applyTheme(S.theme, true);
     updateLegendTheme();
@@ -859,6 +860,7 @@
     const list = S.pickGrid.get(Math.floor(wx / cell) + ',' + Math.floor(wz / cell)) || [];
     const hit = list.find((it) => pip(wx, wz, it.ring));
     if (hit) showInspector(hit);
+    else if (S.api.parcel) { const ll = lonLatOf(wx, wz); selectParcelAt(ll[0], ll[1]).then((ok) => { if (!ok) hideInspector(); }); }
     else hideInspector();
   }
   function pip(x, z, ring) {
@@ -1936,6 +1938,132 @@
     el.innerHTML = text;
   }
 
+  /* ────────────── 0.4 S2 · 공식 주소 검색·필지(서버 함수 /api/*) ────────────── */
+  S.api = { search: false, parcel: false, checked: false };
+  S.parcel = null;
+  async function detectApi() {
+    if (!/^https?:/.test(location.protocol)) { S.api.checked = true; return; }
+    try {
+      const r = await fetch('api/health', { cache: 'no-store' });
+      const j = r.ok ? await r.json() : null;
+      const k = (j && j.keys) || {};
+      S.api.search = !!((k.JUSO_KEY && k.JUSO_KEY.set) || (k.VWORLD_KEY && k.VWORLD_KEY.set));
+      S.api.parcel = !!(k.VWORLD_KEY && k.VWORLD_KEY.set);
+    } catch (e) { /* 정적 서버(로컬 등)에서는 서버 함수가 없다 → 기존 Nominatim 경로 */ }
+    S.api.checked = true;
+    const src = $('.search-src') || $('#search-src');
+    if (src && S.api.search) src.textContent = '도로명주소·브이월드(공식) · OpenStreetMap';
+  }
+  async function apiGet(path) {
+    const r = await fetch(path, { signal: searchAbort ? searchAbort.signal : undefined });
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* noop */ }
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error && j.error.message) || ('서버 응답 ' + r.status));
+    return j;
+  }
+  async function searchOfficial(q) {
+    const j = await apiGet('api/search?q=' + encodeURIComponent(q));
+    return (j.items || []).map((it) => ({
+      name: it.building || (it.jibun || it.road).split(' ').slice(-2).join(' '),
+      display: [it.road, it.jibun].filter(Boolean).join(' · '),
+      road: it.road, jibun: it.jibun, pnu: it.pnu,
+      lat: it.lat, lon: it.lon, official: true,
+    }));
+  }
+  async function fetchParcel(params) {
+    return apiGet('api/parcel?' + params + '&around=1');
+  }
+
+  /* 선택 필지(굵은 경계 + 반투명 면) · 주변 필지(가는 선) */
+  function drawParcel() {
+    for (const o of overlay.children.slice()) if (o.userData.pin === 'parcel') overlay.remove(o);
+    if (!S.parcel || !S.proj) return;
+    const P = S.proj, g = new THREE.Group();
+    g.userData.pin = 'parcel';
+    const col = 0xffd166, colN = PAL[S.theme].outline;
+    // 주변 필지: 선분 묶음 하나로
+    const seg = [];
+    (S.parcel.neighbors || []).forEach((n) => (n.rings || []).forEach((r) => {
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length];
+        seg.push(P.x(a[0]), 0.7, P.z(a[1]), P.x(b[0]), 0.7, P.z(b[1]));
+      }
+    }));
+    if (seg.length) {
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(seg), 3));
+      g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: colN, transparent: true, opacity: 0.45 })));
+    }
+    (S.parcel.rings || []).forEach((r) => {
+      const pts = r.map((p) => [P.x(p[0]), P.z(p[1])]);
+      const fill = flatPolygon(pts, 0.9);
+      if (fill) g.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })));
+      const edge = ribbon(pts.concat([pts[0]]), 1.6, 1.0);
+      if (edge) g.add(new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })));
+      // 경계 벽(낮은 발광 띠) — 건물 사이에서도 보이게
+      const wall = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        wall.push(a[0], 0, a[1], b[0], 0, b[1], b[0], 6, b[1], a[0], 0, a[1], b[0], 6, b[1], a[0], 6, a[1]);
+      }
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(wall), 3));
+      g.add(new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })));
+    });
+    overlay.add(g);
+  }
+
+  const STATUS_TXT = { official: '공식 확인', estimated: '추정', unknown: '미확인' };
+  function factRow(label, f, fmt) {
+    f = f || { value: null, status: 'unknown', source: '' };
+    const v = f.value == null || f.value === '' ? '<span class="fact-src" style="display:inline">자료 없음</span>' : (fmt ? fmt(f.value) : esc(f.value));
+    return `<dt>${label}</dt><dd>${v} ${window.LandLensHeight.badge(f)}<span class="fact-src">${esc(f.source || '')}${f.asOf ? ' · ' + esc(f.asOf) : ''}</span></dd>`;
+  }
+  function showParcelCard() {
+    const p = S.parcel;
+    if (!p) return;
+    const F = p.facts || {};
+    const m2 = (v) => `${Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 })} ㎡ <span class="fact-src">약 ${(v / 3.3058).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평</span>`;
+    const won = (v) => `${Number(v).toLocaleString('ko-KR')} 원/㎡`;
+    const total = F.areaM2 && F.areaM2.value && F.officialPricePerM2 && F.officialPricePerM2.value
+      ? `<p class="sub">공시지가 × 면적 ≈ <b>${wonShort(F.areaM2.value * F.officialPricePerM2.value)}</b> (계산값 · 시세 아님)</p>` : '';
+    const plans = (p.landUsePlans && p.landUsePlans.items) || [];
+    $('#insp-body').innerHTML = `
+      <h3>${esc((F.address && F.address.value) || '필지')}</h3>
+      <p class="sub">PNU ${esc(p.pnu)}</p>
+      <dl class="kv">
+        ${factRow('지목', F.landCategory)}
+        ${factRow('면적', F.areaM2, m2)}
+        ${factRow('용도지역', F.zoning)}
+        ${factRow('공시지가', F.officialPricePerM2, won)}
+        ${factRow('이용상황', F.landUse)}
+        ${factRow('도로접면', F.roadSide)}
+        ${factRow('지형', F.terrain)}
+      </dl>
+      ${total}
+      <h4 class="insp-h">토지이용계획 ${plans.length ? `<span class="badge confirm">공식 확인</span>` : `<span class="badge unknown">미확인</span>`}</h4>
+      ${plans.length ? `<ul class="lu-list">${plans.slice(0, 18).map((u) => `<li>${esc(u.name)}${u.relation ? ` <span class="fact-src" style="display:inline">${esc(u.relation)}</span>` : ''}</li>`).join('')}</ul>`
+        : `<p class="sub">${esc((p.landUsePlans && p.landUsePlans.note) || '목록을 받지 못했습니다.')}</p>`}
+      <p class="fact-src">${esc((p.landUsePlans && p.landUsePlans.source) || '')}</p>
+      <div class="warn">${esc(p.disclaimer || '')}</div>
+      <div class="srcs"><a class="src" href="${esc(p.links && p.links.eum || 'https://www.eum.go.kr/')}" target="_blank" rel="noopener">토지이음에서 확인</a></div>`;
+    $('#inspector').hidden = false;
+  }
+  async function selectParcelAt(lon, lat) {
+    if (!S.api.parcel || S.busy) return false;
+    try {
+      status('필지 정보를 받는 중…');
+      S.parcel = await fetchParcel(`lon=${lon.toFixed(7)}&lat=${lat.toFixed(7)}`);
+      drawParcel();
+      showParcelCard();
+      status(`필지 ${(S.parcel.facts.jibun && S.parcel.facts.jibun.value) || S.parcel.pnu} · 연속지적도(공식)`);
+      return true;
+    } catch (e) {
+      status('필지 정보 없음 · ' + e.message);
+      return false;
+    }
+  }
+
   async function geocode(q) {
     const gap = 1100 - (Date.now() - lastGeocode);
     if (gap > 0) await new Promise((r) => setTimeout(r, gap));
@@ -2241,7 +2369,15 @@ way["natural"~"^(wood|water)$"](${a});
     $('#search-btn').disabled = true;
     loading(true, '주변 지도를 만드는 중', `${cand.name || cand.display.split(',')[0]} · 반경 ${(S.radius / 1000).toFixed(0)} km · OpenStreetMap 실시간 조회`);
     note('');
+    S.parcel = null;
     try {
+      if (cand.official && S.api.parcel && (cand.pnu || cand.lon != null)) {
+        try {
+          S.parcel = await fetchParcel(cand.pnu ? 'pnu=' + cand.pnu : `lon=${cand.lon}&lat=${cand.lat}`);
+          if (S.parcel.center) { cand.lon = S.parcel.center[0]; cand.lat = S.parcel.center[1]; }
+        } catch (e) { note('<b>필지 정보</b> · ' + esc(e.message), true); }
+      }
+      if (cand.lon == null) throw new Error('이 주소의 좌표를 찾지 못했습니다(필지 조회 실패)');
       const live = await fetchLive(cand.lat, cand.lon, S.radius);
       const parsed = live.parsed;
       if (!parsed.buildings.length && !parsed.roads.length) throw new Error('이 지점 주변에서 OSM 건물·도로를 찾지 못했습니다');
@@ -2253,12 +2389,13 @@ way["natural"~"^(wood|water)$"](${a});
         city: /화성시/.test(cand.display) ? '화성시' : /용인시/.test(cand.display) ? '용인시' : '범위 밖',
         label: cand.name || query, short: cand.name || query,
         title: cand.name || query,
-        center, centerNote: 'Nominatim 지오코딩 결과(필지 경계 아님)',
+        center, centerNote: S.parcel ? '연속지적도 필지 중심(공식 경계에서 계산)' : (cand.official ? '브이월드 검색 좌표' : 'Nominatim 지오코딩 결과(필지 경계 아님)'),
         camera: S.radius > 2000 ? 2100 : 800,
         road: query, lot: cand.display,
         limits: [
-          '주소 검색 결과는 공용 지오코더(Nominatim)가 고른 한 점입니다. 필지 경계·지번을 확정하지 않습니다.',
-          '건물 높이는 OSM height 태그가 있는 값만 사용하고, 없으면 시각화용 기본 높이(6 m)로 표시합니다.',
+          S.parcel ? '노란 경계는 국토교통부 연속지적도의 필지 경계입니다. 측량 성과(지적측량)와 다를 수 있습니다.'
+            : '주소 검색 결과는 공용 지오코더(Nominatim)가 고른 한 점입니다. 필지 경계·지번을 확정하지 않습니다.',
+          '건물 높이는 OSM 높이·층수 태그를 쓰고, 없으면 종류·면적 기준 추정 층수로 세웁니다(추정 표시).',
           '반경 밖 자료는 표시하지 않으며, Overpass 서버 상태에 따라 일부 요소가 빠질 수 있습니다.',
         ],
         sources: [
@@ -2279,7 +2416,7 @@ way["natural"~"^(wood|water)$"](${a});
       S.target = {
         lon: cand.lon, lat: cand.lat,
         label: label, short: cand.name || query,
-        note: 'Nominatim 지오코딩 결과 · 필지 경계 아님',
+        note: S.parcel ? '연속지적도 필지 · PNU ' + S.parcel.pnu : (cand.official ? '브이월드 검색 좌표' : 'Nominatim 지오코딩 결과 · 필지 경계 아님'),
       };
       S.value.site = null; // 검색하면 투자가치 분석도 그 지점을 따라간다
       applyZone(zone, { keepTarget: true });
@@ -2287,8 +2424,9 @@ way["natural"~"^(wood|water)$"](${a});
       renderPresets();
       status(`${zone.label} · 건물 ${parsed.buildings.length}동 · 반경 ${(S.radius / 1000).toFixed(0)} km · ${live.origin}`);
 
+      if (S.parcel) { drawParcel(); showParcelCard(); }
       // 지번처럼 보이는 검색어는 필지 확인 안내를 남긴다
-      if (/(동|리|가)\s*\d+(-\d+)?/.test(query)) {
+      if (!S.parcel && /(동|리|가)\s*\d+(-\d+)?/.test(query)) {
         note(`<b>지번 검색 안내</b> · 공용 지오코더는 지번 필지를 찾지 못하고 행정동 중심점을 돌려줄 수 있습니다. 이 지점은 참고 위치이며 필지 경계가 아닙니다. 필지 확인은 <a href="https://www.eum.go.kr/" target="_blank" rel="noopener">토지이음</a>에서 하십시오.`);
       } else if (!/화성시|용인시/.test(cand.display)) {
         note(`<b>범위 안내</b> · 검색 결과가 화성시·용인시 밖입니다. 지도는 그대로 표시하지만, 계획·경공매 목록은 화성·용인 자료입니다.`, false);
@@ -2308,10 +2446,15 @@ way["natural"~"^(wood|water)$"](${a});
     if (S.busy) return;
     note('');
     $('#candidates').hidden = true;
-    loading(true, '주소를 찾고 있습니다', 'Nominatim · ' + q);
+    if (!S.api.checked) await detectApi();
+    loading(true, '주소를 찾고 있습니다', (S.api.search ? '도로명주소·브이월드' : 'Nominatim') + ' · ' + q);
     try {
       searchAbort = new AbortController();
-      const found = await geocode(q);
+      let found = [];
+      if (S.api.search) {
+        try { found = await searchOfficial(q); } catch (e) { console.warn('공식 검색 실패, Nominatim으로 대체:', e.message); }
+      }
+      if (!found.length) found = await geocode(q);
       if (!found.length) {
         loading(false);
         note(`<b>주소를 찾지 못했습니다.</b> 도로명 주소나 동·지번을 함께 넣어 보세요(예: <code>용인시 기흥구 보정동</code>, <code>삼가동 556</code>).`, true);
@@ -2321,7 +2464,8 @@ way["natural"~"^(wood|water)$"](${a});
       const box = $('#candidates');
       box.hidden = false;
       box.innerHTML = found.map((c, i) => {
-        const label = (c.name ? c.name + ' · ' : '') + c.display.split(',')[0];
+        const label = c.official ? (c.road || c.jibun) + (c.jibun && c.road ? ' (' + c.jibun.split(' ').slice(-2).join(' ') + ')' : '')
+          : (c.name ? c.name + ' · ' : '') + c.display.split(',')[0];
         return `<button type="button" class="cand ${i === 0 ? 'on' : ''}" data-idx="${i}" title="${esc(c.display)}">${esc(label)}</button>`;
       }).join('');
       loading(false);
@@ -2549,6 +2693,7 @@ way["natural"~"^(wood|water)$"](${a});
     bind();
     primeValue();
     loadZone('hs');
+    detectApi();
     applyTheme(S.theme, true); // 기본 화면은 밤(다크 네이비) — 버튼·라벨 상태를 맞춘다
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
     if (h.get('z') && L.zones[h.get('z')]) loadZone(h.get('z'));
@@ -2558,6 +2703,7 @@ way["natural"~"^(wood|water)$"](${a});
       valueSite, valueNumbers, valueScore, planCatalyst, analyzeAuction, renderValue,
       buildPrintReport, openReport, reportHTML,
       dataGov: window.LANDLENS_DATA_GOV_ADAPTER,
+      drawParcel, showParcelCard, selectParcelAt, detectApi,
     };
   }
 

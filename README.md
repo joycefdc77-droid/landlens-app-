@@ -5,7 +5,7 @@
 
 - 기준일 **2026-11-26** (계획·고시 근거) / 지도 데이터 추출일은 화면에 따로 표시합니다.
 - 대상: 화성시, 용인시 · 분석 시계: 현재 ~ 2040년
-- 상태: 공개 저장소 `joycefdc77-droid/landlens-app-`(branch `main`),  Netlify에 연결해 **https://landlens-kr.netlify.app** 로 배포됩니다(빌드 명령 없음).
+- 상태: 공개 저장소 `joycefdc77-droid/landlens-app-`(branch `main`). **Cloudflare Pages**에 연결해 배포합니다(빌드 명령 없음, 서버 함수는 `functions/`). 이전 Netlify 주소(landlens-kr.netlify.app)는 0.3에서 멈춰 있습니다.
 - 화면: **다크 네이비(밤)가 기본**. 오른쪽 위 `낮/밤` 버튼으로 밝은 화면을 오갑니다(`docs/NOTES-UI-REDESIGN.md`).
 
 ---
@@ -125,6 +125,14 @@ node tools/build_bundle.mjs                                 # data/bundle.js 생
 ```
 
 새 구역을 넣을 때는 `data/places.json`에 구역 정보(`dataFrom: "zones"`)를 먼저 추가합니다.
+
+### 0.4 변경 (S2 · 공식 주소 검색·필지)
+- 서버 함수(Cloudflare Pages Functions, 키는 서버 환경변수에만): `/api/health`, `/api/search?q=`(도로명주소 API + 브이월드 검색), `/api/parcel?pnu=|lon,lat&around=1`(연속지적도 경계, 토지특성, 토지이용계획)
+- 검색: 서버 키가 있으면 공식 검색을 먼저 쓰고, 실패·0건이면 Nominatim으로 대체
+- 지도: 선택 필지 노란 경계·면, 주변 필지 가는 선. 빈 땅을 누르면 그 자리 필지 카드
+- 필지 카드: 지목·면적(평)·용도지역·공시지가·이용상황·도로접면·지형·토지이용계획, 값마다 **공식 확인/미확인** 배지와 출처·기준일, 토지이음 링크
+- 환경변수: `VWORLD_KEY`, `JUSO_KEY`(선택: `VWORLD_DOMAIN` — 키 발급 때 등록한 서비스 URL과 접속 주소가 다를 때)
+- 테스트: `npm test` (외부 API는 가짜 응답)
 
 ### 0.4 변경 (S1 · 원본 엔진 이식)
 - 5구역 모두 반경 1km(플랫폼시티 1.5km, 반도체 클러스터 2km)로 다시 구움. 동탄역 건물 31 → 312동, 용인시청 24 → 102동

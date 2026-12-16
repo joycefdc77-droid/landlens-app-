@@ -657,3 +657,6 @@ ul.tight li::marker{color:var(--ink3)}
 /* 0.4 정보 상태 표시: 값 옆 출처 한 줄 */
 .fact-src{display:block;font-size:11px;color:var(--ink3);margin-top:2px;line-height:1.35}
 .kv dd .badge{margin-left:4px;vertical-align:1px}
+/* 0.4 S2 필지 카드 */
+.insp-h{font-size:12.5px;margin:16px 0 6px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+.lu-list{margin:0;padding-left:18px;font-size:12px;color:var(--ink2);line-height:1.6;max-height:180px;overflow:auto}

@@ -1,0 +1,13 @@
+{
+  "name": "landlens",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "LandLens 3D — 지번·도로명 → 필지 경계 + 3D 주변 + 도시계획 (정적 사이트 + Cloudflare Pages Functions)",
+  "scripts": {
+    "test": "node --test tests/",
+    "bake": "node tools/bake_zone.mjs",
+    "bundle": "node tools/build_bundle.mjs"
+  },
+  "license": "MIT"
+}
