@@ -1962,16 +1962,31 @@
     return j;
   }
   async function searchOfficial(q) {
-    const j = await apiGet('api/search?q=' + encodeURIComponent(q));
-    return (j.items || []).map((it) => ({
+    // 서버(도로명주소 API) + 브라우저(브이월드 JSONP)를 함께 부르고 PNU 기준으로 합친다
+    const VW = window.LandLensVWorld;
+    const [srv, vw] = await Promise.all([
+      apiGet('api/search?q=' + encodeURIComponent(q)).then((j) => j.items || [], () => []),
+      S.api.parcel && VW ? VW.search(q).catch(() => []) : Promise.resolve([]),
+    ]);
+    const map = new Map();
+    for (const it of srv.concat(vw)) {
+      const k = it.pnu || ('t:' + (it.jibun || it.road));
+      const cur = map.get(k);
+      if (!cur) { map.set(k, Object.assign({}, it)); continue; }
+      ['pnu', 'road', 'jibun', 'building'].forEach((f) => { if (!cur[f] && it[f]) cur[f] = it[f]; });
+      if (cur.lon == null && it.lon != null) { cur.lon = it.lon; cur.lat = it.lat; }
+    }
+    return [...map.values()].slice(0, 12).map((it) => ({
       name: it.building || (it.jibun || it.road).split(' ').slice(-2).join(' '),
       display: [it.road, it.jibun].filter(Boolean).join(' · '),
       road: it.road, jibun: it.jibun, pnu: it.pnu,
       lat: it.lat, lon: it.lon, official: true,
     }));
   }
-  async function fetchParcel(params) {
-    return apiGet('api/parcel?' + params + '&around=1');
+  /* 필지: 브이월드는 서버(해외 IP)를 막으므로 브라우저 JSONP(vworld.js)로 직접 받는다 */
+  async function fetchParcel(q) {
+    if (!window.LandLensVWorld) throw new Error('브이월드 모듈을 읽지 못했습니다');
+    return window.LandLensVWorld.parcel(Object.assign({ around: true }, q));
   }
 
   /* 선택 필지(굵은 경계 + 반투명 면) · 주변 필지(가는 선) */
@@ -2015,7 +2030,7 @@
 
   const STATUS_TXT = { official: '공식 확인', estimated: '추정', unknown: '미확인' };
   function factRow(label, f, fmt) {
-    f = f || { value: null, status: 'unknown', source: '' };
+    if (!f) return ''; // 이 자료원이 주지 않는 항목은 줄을 만들지 않는다
     const v = f.value == null || f.value === '' ? '<span class="fact-src" style="display:inline">자료 없음</span>' : (fmt ? fmt(f.value) : esc(f.value));
     return `<dt>${label}</dt><dd>${v} ${window.LandLensHeight.badge(f)}<span class="fact-src">${esc(f.source || '')}${f.asOf ? ' · ' + esc(f.asOf) : ''}</span></dd>`;
   }
@@ -2053,7 +2068,7 @@
     if (!S.api.parcel || S.busy) return false;
     try {
       status('필지 정보를 받는 중…');
-      S.parcel = await fetchParcel(`lon=${lon.toFixed(7)}&lat=${lat.toFixed(7)}`);
+      S.parcel = await fetchParcel({ lon: +lon.toFixed(7), lat: +lat.toFixed(7) });
       drawParcel();
       showParcelCard();
       status(`필지 ${(S.parcel.facts.jibun && S.parcel.facts.jibun.value) || S.parcel.pnu} · 연속지적도(공식)`);
@@ -2373,7 +2388,7 @@ way["natural"~"^(wood|water)$"](${a});
     try {
       if (cand.official && S.api.parcel && (cand.pnu || cand.lon != null)) {
         try {
-          S.parcel = await fetchParcel(cand.pnu ? 'pnu=' + cand.pnu : `lon=${cand.lon}&lat=${cand.lat}`);
+          S.parcel = await fetchParcel(cand.pnu ? { pnu: cand.pnu } : { lon: cand.lon, lat: cand.lat });
           if (S.parcel.center) { cand.lon = S.parcel.center[0]; cand.lat = S.parcel.center[1]; }
         } catch (e) { note('<b>필지 정보</b> · ' + esc(e.message), true); }
       }
