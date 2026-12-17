@@ -60,11 +60,15 @@ async function fetchMonth(ctx, kind, lawd, ym, key) {
   const cacheKey = new Request('https://cache.landlens/trade/' + kind + '/' + lawd + '/' + ym);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   if (cache) { const hit = await cache.match(cacheKey); if (hit) return hit.json(); }
-  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
+  // 공공데이터포털은 가끔 느리다: 25초 기다리고, 시간 초과·5xx면 한 번 더
   let text, status;
-  try { const r = await fetch(url, { signal: ac.signal }); status = r.status; text = await r.text(); }
-  catch (e) { throw new Error('실거래가 API 응답 없음 (' + (e.name === 'AbortError' ? '시간 초과' : e.message) + ')'); }
-  finally { clearTimeout(tm); }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 25000);
+    try { const r = await fetch(url, { signal: ac.signal }); status = r.status; text = await r.text(); }
+    catch (e) { status = 0; text = ''; if (attempt) throw new Error('실거래가 API 응답 없음 (' + (e.name === 'AbortError' ? '시간 초과' : e.message) + ')'); }
+    finally { clearTimeout(tm); }
+    if (status && status < 500) break;
+  }
   const p = parseItems(text || '');
   if (status !== 200 || p.authMsg || !/<response>/.test(text || '') || (p.resultCode && !/^0+$/.test(p.resultCode))) {
     const msg = p.authMsg || p.resultMsg || (text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || ('HTTP ' + status);
