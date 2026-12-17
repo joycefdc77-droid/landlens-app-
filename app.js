@@ -2964,6 +2964,13 @@ way["natural"~"^(wood|water)$"](${a});
       status('임베드: 위치를 불러오지 못했습니다 · ' + e.message, 5000);
     }
     if (E.tab) setTab(E.tab);
+    // 좁은 임베드(휴대폰·작은 iframe): 3D 지도가 먼저 보이게 카드는 닫고 시트는 내린다. 노란 필지를 누르면 다시 열림
+    if (S.embed && window.innerWidth < 760) {
+      $('#inspector').hidden = true;
+      const pn = $('#panel'); pn.classList.remove('expanded'); pn.classList.add('collapsed');
+      $('#sheet-toggle').setAttribute('aria-expanded', 'false');
+      status('노란 선이 필지 경계입니다 · 눌러서 필지 정보 보기', 5000);
+    }
     notifyParent('ready', { pnu: S.parcel && S.parcel.pnu });
   }
 
