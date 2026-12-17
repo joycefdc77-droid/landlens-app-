@@ -84,6 +84,7 @@
     return [...new Set(out)];
   }
 
+  const JIMOK = { 전: '전', 답: '답', 과: '과수원', 목: '목장용지', 임: '임야', 광: '광천지', 염: '염전', 대: '대', 장: '공장용지', 학: '학교용지', 차: '주차장', 주: '주유소용지', 창: '창고용지', 도: '도로', 철: '철도용지', 제: '제방', 천: '하천', 구: '구거', 유: '유지', 양: '양어장', 수: '수도용지', 공: '공원', 체: '체육용지', 원: '유원지', 종: '종교용지', 사: '사적지', 묘: '묘지', 잡: '잡종지' };
   const SRC_CB = '국토교통부 연속지적도(브이월드 LP_PA_CBND_BUBUN)';
   const SRC_UQ = '국토교통부 용도지역(브이월드 LT_C_UQ111~114)';
 
@@ -96,7 +97,8 @@
     const pnu = String(p.pnu || q.pnu || '');
     const rings = outerRings(f.geometry), center = centroid(rings);
     const jibun = String(p.jibun || '');
-    const cat = (jibun.match(/\s(\S+)$/) || [])[1] || '';           // '967-164 대' → '대'
+    const cat = (jibun.match(/([가-힣]+)\s*$/) || [])[1] || '';     // '967-2701임' → '임'(임야)
+    const lot = jibun.replace(/\s*[가-힣]+\s*$/, '');
     const gosi = p.gosi_year ? `${p.gosi_year}년 ${String(p.gosi_month || '1').replace(/^0/, '')}월 기준` : undefined;
 
     const [zones, around] = await Promise.all([
@@ -112,11 +114,11 @@
       ok: true, pnu, center, rings, via: 'browser-jsonp',
       facts: {
         address: off(p.addr || null, SRC_CB),
-        jibun: off(jibun || null, SRC_CB),
-        landCategory: off(cat || null, SRC_CB + ' 지번 표기'),
+        jibun: off(lot || null, SRC_CB),
+        landCategory: off(cat ? (JIMOK[cat] ? `${JIMOK[cat]}(${cat})` : cat) : null, SRC_CB + ' 지번 표기'),
         areaM2: area ? { value: area, status: 'estimated', source: '연속지적도 경계로 계산 (토지대장 면적과 다를 수 있음)' } : { value: null, status: 'unknown', source: '경계 없음' },
         zoning: off(zones.join(' · ') || null, SRC_UQ),
-        officialPricePerM2: off(p.jiga ? +p.jiga : null, SRC_CB + ' 개별공시지가', gosi),
+        officialPricePerM2: p.jiga ? off(+p.jiga, SRC_CB + ' 개별공시지가', gosi) : { value: null, status: 'unknown', source: '개별공시지가 미공시 (새로 나뉜 필지 등은 다음 공시 전까지 비어 있음)' },
       },
       landUsePlans: {
         status: zones.length ? 'official' : 'unknown', source: SRC_UQ,
