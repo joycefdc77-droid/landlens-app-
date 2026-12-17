@@ -2170,9 +2170,21 @@
     renderValueTrade();
   }
   const perPy = (perM2) => perM2 == null ? '' : ` <span class="fact-src" style="display:inline">평당 ${wonShort(perM2 * 3.3058)}</span>`;
+  /* 필지 계산용 토지 비교군: 같은 지목·지분 아닌 거래만, 3건 이상일 때만 중앙값 */
+  function landComp(T) {
+    const R = T && T.land;
+    if (!R || R.ok === false || !R.items) return { n: 0, median: null, jimok: '' };
+    const jm = String(T.jimok || '').replace(/\(.*\)/, '').trim();
+    const rows = R.items.filter((t) => t.perM2 != null && !/지분/.test(t.share || '') && (!jm || t.jimok === jm));
+    const per = rows.map((t) => t.perM2).sort((a, b) => a - b);
+    const h = per.length >> 1;
+    const median = per.length >= 3 ? (per.length % 2 ? per[h] : Math.round((per[h - 1] + per[h]) / 2)) : null;
+    return { n: per.length, median, jimok: jm };
+  }
+  const ymText = (ms) => { const a = (ms || []).slice().sort(); return a.length ? `${a[0].slice(0, 4)}.${a[0].slice(4)}~${a[a.length - 1].slice(4)}월` : ''; };
   function tradeBlockHTML(T, inValue) {
     const head = `<h4 class="insp-h">주변 실거래가 ${infoBadge('official')}</h4>
-      <p class="fact-src">국토교통부 실거래가 · ${esc(T.umd || '같은 시군구')} · 최근 3개월 ${esc(((T.apt && T.apt.months) || []).slice(-1)[0] || '')}~ · 해제 거래 제외</p>`;
+      <p class="fact-src">국토교통부 실거래가 · ${esc(T.umd || '같은 시군구')} · ${esc(ymText(T.apt && T.apt.months))} · 해제 거래 제외 · 신고가 기준</p>`;
     const part = (R, kind) => {
       const tx = kind === 'apt' ? '아파트' : '토지';
       if (!R || R.ok === false) return `<p class="sub">${tx} · ${infoBadge('unknown')} ${esc((R && R.error) || '자료 없음')}</p>`;
@@ -2183,10 +2195,11 @@
       return `<div class="trade-part"><p><b>${tx} ${R.count}건</b> · ㎡당 중앙값 <b>${wonShort(R.summary.medianPerM2)}</b>${perPy(R.summary.medianPerM2)}</p><ul class="lu-list">${rows}</ul></div>`;
     };
     // 이 필지에 적용한 계산값: 토지 ㎡당 중앙값 × 필지 면적
-    const lm = T.land && T.land.ok !== false && T.land.summary && T.land.summary.medianPerM2;
-    const est = lm && T.areaM2 ? Math.round(lm * T.areaM2) : null;
-    const estLine = est ? `<p class="sub">토지 ㎡당 중앙값 × 이 필지 면적 ≈ <b>${wonShort(est)}</b> ${infoBadge('calc')} <span class="fact-src" style="display:inline">시세 아님 · 지목·지분·도로조건이 달라 크게 다를 수 있음</span></p>
-      <button type="button" class="btn ghost mini" data-trade-use="land">이 값을 투자가치 '비교 시세'로</button>` : '';
+    const lc = landComp(T);
+    const est = lc.median && T.areaM2 ? Math.round(lc.median * T.areaM2) : null;
+    const estLine = est ? `<p class="sub">같은 지목(${esc(lc.jimok || '전체')}) 단독 거래 ${lc.n}건 ㎡당 중앙값 ${wonShort(lc.median)} × 이 필지 면적 ≈ <b>${wonShort(est)}</b> ${infoBadge('calc')} <span class="fact-src" style="display:inline">시세 아님 · 위치·도로·규모 차이로 크게 다를 수 있음</span></p>
+      <button type="button" class="btn ghost mini" data-trade-use="land">이 값을 투자가치 '비교 시세'로</button>`
+      : (T.land && T.land.ok !== false && T.land.count ? `<p class="sub">${infoBadge('unknown')} 같은 지목(${esc(lc.jimok || '-')}) 단독 거래가 ${lc.n}건뿐이라 이 필지에 적용한 계산값은 만들지 않았습니다.</p>` : '');
     const am = T.apt && T.apt.ok !== false && T.apt.count ? T.apt.items[0] : null;
     const aptBtn = am && inValue ? `<button type="button" class="btn ghost mini" data-trade-use="apt">아파트 ㎡당 중앙값 × 면적으로</button>` : '';
     return head + part(T.apt, 'apt') + part(T.land, 'land') + estLine + aptBtn;
@@ -2196,8 +2209,8 @@
     const v = S.value;
     let won = null, note = '';
     if (kind === 'land') {
-      const m = T.land && T.land.summary && T.land.summary.medianPerM2;
-      if (m && T.areaM2) { won = Math.round(m * T.areaM2); note = `토지 ㎡당 ${wonShort(m)} × ${Math.round(T.areaM2).toLocaleString('ko-KR')}㎡`; }
+      const lc = landComp(T), m = lc.median;
+      if (m && T.areaM2) { won = Math.round(m * T.areaM2); note = `${lc.jimok || '토지'} ㎡당 ${wonShort(m)}(${lc.n}건) × ${Math.round(T.areaM2).toLocaleString('ko-KR')}㎡`; }
     } else {
       const m = T.apt && T.apt.summary && T.apt.summary.medianPerM2;
       const raw = window.prompt('비교할 아파트 전용면적(㎡)을 넣으세요', '84');
