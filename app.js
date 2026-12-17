@@ -94,6 +94,9 @@
     candidates: [],
     pick: [],
     busy: false,
+    // 데모 모드: 경·공매 샘플 물건은 이 모드에서만 보이고 계산기에 들어간다
+    demo: /[?&]demo=1\b/.test(location.search) || (function () { try { return localStorage.getItem('ll-demo') === '1'; } catch (e) { return false; } })(),
+    trade: null,              // 필지 주변 실거래 { umd, apt, land, error }
     // 0.3 투자가치 리포트 상태 (입력값은 모두 화면 안에서만 쓰고 저장하지 않는다)
     value: {
       itemId: null,
@@ -102,6 +105,8 @@
       minPrice: null,
       market: null,
       marketSample: false,    // 시세를 감정가로 가정한 시범 입력값인지
+      marketSource: null,     // 'sample' | 'input' | 'trade'
+      marketNote: '',
       units: { appraisal: 'eok', minPrice: 'eok', market: 'eok' },
       site: null,             // { lon, lat, label, note, source }
       checks: {},
@@ -1117,7 +1122,26 @@
       </article>`;
     }).join('');
 
+    if (!S.demo) {
+      el.innerHTML = `
+      <div class="card">
+        <h3>실제 경·공매 물건 조회</h3>
+        <p>경·공매 물건은 법원경매정보와 온비드 원문에서 확인하세요. 랜드렌즈는 아직 실제 물건 목록을 받아오지 않습니다(유료·제휴 자료).</p>
+        <div class="official-links">
+          ${L.auction.official.map(([n, u]) => `<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}
+        </div>
+        <p class="meta" style="margin-top:10px">찾은 물건의 감정가·최저매각가를 <b>투자가치</b> 탭에 넣으면, 주변 실거래가·계획 호재와 함께 계산합니다.</p>
+      </div>
+      <div class="card demo-card">
+        <div class="row">${infoBadge('sample')}<span class="meta">화면 시연용</span></div>
+        <h3 style="margin-top:6px">데모 모드</h3>
+        <p>상담·발표용으로 가짜 경·공매 물건 ${L.auction.items.length}건을 띄워 계산 흐름을 보여 줍니다. 실제 물건이 아닙니다.</p>
+        <button type="button" class="btn ghost" data-demo="on" style="width:100%">데모 물건 보기</button>
+      </div>`;
+      return;
+    }
     el.innerHTML = `
+      <div class="demo-bar">${infoBadge('sample')}<b>데모 모드</b><span>아래 물건은 모두 가짜입니다</span><button type="button" class="btn ghost mini" data-demo="off">데모 끄기</button></div>
       <details class="notice" id="auction-notice">
         <summary>시범 샘플 데이터 · 안내 · 한계 보기</summary>
         <div class="n-body"><b>시범 샘플 데이터입니다.</b> ${esc(L.auction.notice)}</div>
@@ -1188,6 +1212,8 @@
     v.minPrice = it.minPrice == null ? null : it.minPrice;
     v.market = it.appraisal == null ? null : it.appraisal;
     v.marketSample = true;
+    v.marketSource = 'sample';
+    v.marketNote = '감정가를 시세로 가정한 시범 입력값 · 실거래가 아님';
     v.units = { appraisal: unitFor(v.appraisal), minPrice: unitFor(v.minPrice), market: unitFor(v.market) };
     v.sample = {
       id: it.id, kind: it.kind, channel: it.channel, address: it.address,
@@ -1254,13 +1280,30 @@
     };
   }
 
-  function valueScore() {
+  /* 점수 대신 '긍정 신호 / 주의 / 확인 필요' 개수로 보여 준다. 합산 점수는 근거가 약해 쓰지 않는다. */
+  function valueSignals() {
+    const v = S.value;
     const n = valueNumbers();
     const cat = planCatalyst(valueSite());
-    const priceScore = n.gainRate == null ? null : Math.round(clamp(n.gainRate / 40, 0, 1) * 60);
-    const planScore = cat ? Math.round(cat.score * 40) : null;
-    const total = priceScore != null && planScore != null ? priceScore + planScore : null;
-    return { n, cat, priceScore, planScore, total };
+    const pos = [], warn = [], todo = [];
+    if (n.gainRate == null) todo.push('비교 시세가 없어 가격 여력을 판단하지 않았습니다');
+    else if (n.gainRate >= 15) pos.push(`최저가가 비교 시세보다 ${pct(n.gainRate)} 낮음`);
+    else if (n.gainRate < 0) warn.push(`최저가가 비교 시세보다 ${pct(-n.gainRate)} 높음`);
+    else warn.push(`비교 시세와 차이가 ${pct(n.gainRate)}로 얇음`);
+    if (n.discount != null && n.discount >= 30) pos.push(`감정가 대비 ${pct(n.discount)} 할인`);
+    if (v.market != null && v.marketSource === 'sample') todo.push('비교 시세가 시범 입력값입니다 (실거래로 바꾸세요)');
+    else if (v.market != null && v.marketSource !== 'trade') todo.push('비교 시세를 국토부 실거래가로 확인하세요');
+    if (cat && cat.in1) pos.push(`1km 안 확정·추진 계획 거점 ${cat.in1}곳`);
+    else if (cat && cat.in3) pos.push(`3km 안 확정·추진 계획 거점 ${cat.in3}곳`);
+    else if (cat) warn.push('3km 안에 확정·추진 계획 거점 없음');
+    VALUE_CHECKS.forEach(([k, label]) => { if (!v.checks[k]) todo.push(label + ' 확인 전'); });
+    let band;
+    if (n.gainRate == null) band = ['판정 대기', '비교 시세를 넣으면 판정합니다.', 'unknown'];
+    else if (pos.length >= 2 && !warn.length) band = ['긍정 신호 우세', '가격 여력과 계획 호재가 함께 있습니다.', 'confirm'];
+    else if (pos.length > warn.length) band = ['긍정 신호 일부', '주의 항목을 먼저 확인하세요.', 'progress'];
+    else if (pos.length && pos.length === warn.length) band = ['근거 엇갈림', '긍정 신호와 주의 신호가 같이 있습니다.', 'check'];
+    else band = ['근거 약함', '지금 입력값으로는 긍정 신호가 적습니다.', 'unknown'];
+    return { n, cat, pos, warn, todo, band };
   }
 
   function moneyField(field, label, hint, flag) {
@@ -1291,8 +1334,9 @@
       <details class="notice warm">
         <summary>참고용 계산 화면 · 계산 기준 보기</summary>
         <div class="n-body">
-          감정가·최저매각가는 <b>${s ? '시범 샘플 물건' : '직접 입력값'}</b>이고, 최근 시세는 처음에
-          <b>감정가를 시세로 가정한 시범 입력값</b>으로 채워 둡니다. 숫자를 바꾸면 바로 다시 계산됩니다.
+          ${s ? '감정가·최저매각가는 <b>데모 샘플 물건</b>이고, 최근 시세는 <b>감정가를 시세로 가정한 시범 입력값</b>입니다.'
+            : '감정가·최저매각가는 <b>직접 넣는 값</b>입니다. 최근 시세는 직접 넣거나, 필지를 고른 뒤 <b>주변 실거래가(국토부)</b>로 채울 수 있습니다.'}
+          숫자를 바꾸면 바로 다시 계산됩니다.
         </div>
       </details>
       <div class="val-links">
@@ -1331,40 +1375,49 @@
         </div>
         ${moneyField('appraisal', '감정가', '경매·공매 감정평가액')}
         ${moneyField('minPrice', '최저매각가', '이번 회차 최저 입찰가')}
-        ${moneyField('market', '최근 실거래 시세', '비교 기준이 되는 최근 거래가', `<span class="flag-sample" id="val-market-flag">${v.marketSample ? '시범 입력값 · 실거래가 아님' : ''}</span>`)}
+        ${moneyField('market', '최근 실거래 시세', '비교 기준이 되는 최근 거래가', `<span class="flag-sample" id="val-market-flag">${marketFlagText()}</span>`)}
       </div>
+      <div id="val-trade"></div>
       <div id="val-results"></div>
       <div id="val-plans"></div>
-      <div class="card val-adapter">
-        <div class="row">
-          <span class="badge neutral">공공데이터 연동</span>
-          <span class="badge ${window.LANDLENS_DATA_GOV_ADAPTER && window.LANDLENS_DATA_GOV_ADAPTER.status() === 'configured' ? 'progress' : 'unknown'}" id="adapter-state">${window.LANDLENS_DATA_GOV_ADAPTER && window.LANDLENS_DATA_GOV_ADAPTER.status() === 'configured' ? '키 설정됨 · 호출부 연결 대기' : '미설정'}</span>
-        </div>
-        <h3 style="margin-top:6px">실거래가 자동 채우기 (data.go.kr)</h3>
-        <p>국토교통부 실거래가·온비드 공매 API를 붙일 자리입니다. 인증키는 이 브라우저에만 저장되고 서버로 보내지 않습니다. 키를 넣어도 실제 호출은 <code>LANDLENS_DATA_GOV_ADAPTER.marketPrice()</code>를 서버 경유로 채운 뒤에 동작합니다(현재는 자리만 잡아 둔 상태).</p>
-        <div class="adapter-row">
-          <input id="adapter-key" type="password" placeholder="data.go.kr 인증키(선택)" autocomplete="new-password" aria-label="공공데이터 인증키">
-          <button type="button" class="btn mini" data-val="adapter-save">저장</button>
-          <button type="button" class="btn ghost mini" data-val="adapter-clear">해제</button>
-        </div>
-        <p class="meta" id="adapter-msg">인증키 없이도 계산기는 그대로 쓸 수 있습니다.</p>
-      </div>
-      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. 경·공매 값은 시범 샘플이고, 계획 거리·단계는 기준일 ${esc(L.evidenceChecked)} 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>
+      <p class="foot-note">이 화면은 투자 판단을 대신하지 않습니다. ${s ? '경·공매 값은 데모 샘플이고, ' : ''} 계획 거리·단계는 기준일 ${esc(L.evidenceChecked)} 자료의 직선거리입니다. 실제 입찰 전에 매각물건명세서·등기부등본·토지이음·현장 확인을 하십시오.</p>
       <div class="disclaimer" id="val-disclaimer">
         <p class="disclaimer-k">투자 참고용 안내 · 면책 고지</p>
         <p class="disclaimer-body">${esc(DISCLAIMER)}</p>
         <p class="disclaimer-meta">리포트 PDF / 인쇄 시 이 고지가 리포트 하단에 함께 출력됩니다.</p>
       </div>`;
     recalcValue();
+    renderValueTrade();
     renderValuePlans();
     buildPrintReport();
+  }
+
+  function marketFlagText() {
+    const v = S.value;
+    if (v.market == null) return '';
+    if (v.marketSource === 'sample') return '시범 입력값 · 실거래가 아님';
+    if (v.marketSource === 'trade') return '국토부 실거래 중앙값으로 계산 · ' + (v.marketNote || '');
+    return '직접 입력값';
+  }
+
+  /* 투자가치 탭의 실거래 참고 상자: 필지 카드에서 받은 S.trade 를 쓴다 */
+  function renderValueTrade() {
+    const el = document.getElementById('val-trade');
+    if (!el) return;
+    const T = S.trade;
+    if (!T) {
+      el.innerHTML = `<div class="card val-trade"><div class="row">${infoBadge('unknown')}<b>주변 실거래가</b></div>
+        <p class="meta">${S.api.trade ? '지도에서 필지를 누르거나 주소를 검색하면 그 동네 최근 3개월 국토부 실거래가를 불러옵니다.' : '이 서버에는 실거래가 연동이 없습니다. 최근 시세를 직접 넣으세요.'}</p></div>`;
+      return;
+    }
+    el.innerHTML = `<div class="card val-trade">${tradeBlockHTML(T, true)}</div>`;
   }
 
   function recalcValue() {
     updateValueResults();
     updateValueCard();
     const flag = document.getElementById('val-market-flag');
-    if (flag) flag.textContent = S.value.marketSample ? '시범 입력값 · 실거래가 아님' : '';
+    if (flag) flag.textContent = marketFlagText();
   }
 
   function valueResultsHTML() {
@@ -1402,40 +1455,33 @@
   }
 
   function valueCardHTML() {
-    const { n, cat, priceScore, planScore, total } = valueScore();
+    const { n, cat, pos, warn, todo, band } = valueSignals();
     const v = S.value;
     const checked = VALUE_CHECKS.filter(([k]) => v.checks[k]).length;
-    const band = total == null
-      ? ['판정 대기', '최근 시세를 넣으면 종합 판정이 나옵니다.', 'unknown']
-      : total >= 75 ? ['긍정 신호 우세', '가격 여력과 계획 호재가 함께 있습니다.', 'confirm']
-        : total >= 55 ? ['긍정 신호 일부', '한쪽 근거가 약합니다. 아래 확인 항목을 먼저 보십시오.', 'progress']
-          : total >= 35 ? ['근거 엇갈림', '가격 여력이나 계획 호재 중 하나가 약합니다.', 'check']
-            : ['근거 약함', '지금 입력값으로는 투자 근거가 약합니다.', 'unknown'];
+    const list = (arr, cls) => arr.length ? `<ul class="sig-list ${cls}">${arr.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
     return `<div class="card val-card">
       <div class="top">
-        <span class="badge neutral">투자가치 종합</span>
-        ${infoBadge('calc')}<span class="meta">참고용 분석 요약</span>
+        <span class="badge neutral">투자가치 요약</span>
+        ${infoBadge('calc')}<span class="meta">참고용 · 점수 아님</span>
       </div>
-      <div class="score">
-        <div class="score-num" id="val-score">${total == null ? '—' : total}<span>/100</span></div>
-        <div class="score-main">
-          <div><span class="badge ${band[2]}">${band[0]}</span></div>
-          <div class="score-bar"><i style="width:${total == null ? 0 : total}%"></i></div>
-          <p class="meta">가격 여력 ${priceScore == null ? '—' : priceScore + '/60'} · 계획 호재 ${planScore == null ? '—' : planScore + '/40'}</p>
-        </div>
+      <div class="sig-row">
+        <div class="sig pos"><b id="val-pos">${pos.length}</b><span>긍정 신호</span></div>
+        <div class="sig warn"><b>${warn.length}</b><span>주의</span></div>
+        <div class="sig todo"><b>${todo.length}</b><span>확인 필요</span></div>
       </div>
-      <p>${esc(band[1])}</p>
+      <div style="margin-top:10px"><span class="badge ${band[2]}" id="val-band">${band[0]}</span> <span class="meta">${esc(band[1])}</span></div>
+      ${list(pos, 'pos')}${list(warn, 'warn')}
       <dl class="kv">
-        <dt>가격 여력</dt><dd>${n.gainRate == null ? '시세 미입력' : '시세차익률 ' + pct(n.gainRate) + ' → ' + priceScore + '/60'}</dd>
-        <dt>계획 호재</dt><dd>${cat ? esc(cat.text) : '지점 없음'} → ${planScore == null ? '—' : planScore + '/40'}</dd>
+        <dt>가격 여력</dt><dd>${n.gainRate == null ? '비교 시세 없음' : '비교 시세 대비 ' + pct(n.gainRate)}</dd>
+        <dt>계획 호재</dt><dd>${cat ? esc(cat.text) : '지점 없음'}</dd>
         <dt>호재 개수</dt><dd>1km 안 ${cat ? cat.in1 : 0}곳 · 3km 안 ${cat ? cat.in3 : 0}곳 (확정·추진)</dd>
         <dt>확인 항목</dt><dd>${checked}/${VALUE_CHECKS.length} 확인</dd>
-        <dt>자료 상태</dt><dd>가격 ${infoBadge(v.marketSample ? 'sample' : 'input')} · 계획 단계 ${infoBadge('official')}<span class="fact-src">기준 ${esc(L.evidenceChecked)} · 거리는 직선 계산값</span></dd>
+        <dt>자료 상태</dt><dd>시세 ${infoBadge(v.market == null ? 'unknown' : v.marketSource === 'trade' ? 'calc' : v.marketSource === 'sample' ? 'sample' : 'input')} · 계획 단계 ${infoBadge('official')}<span class="fact-src">${v.marketSource === 'trade' ? '국토부 실거래 중앙값 기반 · ' : ''}계획 기준 ${esc(L.evidenceChecked)} · 거리는 직선 계산값</span></dd>
       </dl>
       <div class="chk-list">
         ${VALUE_CHECKS.map(([k, label, desc]) => `<label class="chk-item"><input type="checkbox" class="chk" data-check="${k}" ${v.checks[k] ? 'checked' : ''}><span><b>${esc(label)}</b> ${esc(desc)}</span></label>`).join('')}
       </div>
-      <p class="verdict">참고용 분석 요약 (입찰 전 권리분석·임차인·토지이음 확인 필수)</p>
+      <p class="verdict">참고용 분석 요약 — 점수가 아니라 근거 개수입니다 (입찰 전 권리분석·임차인·토지이음 확인 필수)</p>
     </div>`;
   }
 
@@ -1555,7 +1601,7 @@
 
   function reportHTML() {
     const site = valueSite();
-    const { n, priceScore, planScore, total } = valueScore();
+    const { n, pos, warn, todo, band } = valueSignals();
     const v = S.value;
     const z = S.zone || {};
     const s = v.sample;
@@ -1567,15 +1613,14 @@
     const cnt = (a, b) => rows.filter((r) => r.d > a && r.d <= b).length;
     const cityPlans = L.plans.filter((p) => !p.mapNode);
     const sources = reportSources(shown);
-    const verdict = total == null ? '판정 대기'
-      : total >= 75 ? '긍정 신호 우세' : total >= 55 ? '긍정 신호 일부' : total >= 35 ? '근거 엇갈림' : '근거 약함';
+    const verdict = band[0];
     const kindTx = site ? (site.source === 'auction' ? '경·공매 물건' : site.source === 'search' ? '검색 지점' : '구역 중심') : '없음';
     const repNo = 'LL-' + String(v.itemId || (S.zoneKey || 'SITE')).toUpperCase() + '-' + todayText().replace(/-/g, '');
 
     const priceRows = [
       ['감정평가액', wonBoth(v.appraisal), '경·공매 감정평가액 (입력값)'],
       ['예상 낙찰가', wonBoth(v.minPrice), '이번 회차 최저매각가를 낙찰가로 본 값'],
-      ['최근 실거래 시세', wonBoth(v.market), v.marketSample ? '감정가를 시세로 가정한 시범 입력값 · 실거래가 아님' : '직접 입력한 비교 시세'],
+      ['비교 시세', wonBoth(v.market), v.marketSource === 'sample' ? '감정가를 시세로 가정한 시범 입력값 · 실거래가 아님' : v.marketSource === 'trade' ? '국토부 실거래 ㎡당 중앙값 × 면적 (계산값)' : '직접 입력한 비교 시세'],
       ['예상 시세차익', n.gain == null ? '—' : (n.gain > 0 ? '+' : '') + wonBoth(n.gain), '최근 시세 − 예상 낙찰가'],
       ['시세차익률', pct(n.gainRate), '시세차익 ÷ 최근 시세'],
       ['감정가 대비 할인율', pct(n.discount), '최저매각가가 감정가보다 낮은 폭'],
@@ -1634,11 +1679,10 @@
           <tbody>${priceRows}</tbody>
         </table>
         <div class="pr-score">
-          <b>${total == null ? '—' : total}<span>/100</span></b>
+          <b>${pos.length}<span>긍정</span> ${warn.length}<span>주의</span> ${todo.length}<span>확인 필요</span></b>
           <div>
-            <p class="pr-verdict">${esc(verdict)} · 가격 여력 ${priceScore == null ? '—' : priceScore + '/60'} · 계획 호재 ${planScore == null ? '—' : planScore + '/40'}</p>
-            <div class="pr-bar"><i style="width:${total == null ? 0 : total}%"></i></div>
-            <p class="pr-sub2">점수는 “투자하라/말라”는 판정이 아니라 입력값과 계획 근거의 양을 보여 주는 참고 표시입니다.</p>
+            <p class="pr-verdict">${esc(verdict)}${pos.length ? ' · ' + esc(pos.join(' / ')) : ''}${warn.length ? ' · 주의: ' + esc(warn.join(' / ')) : ''}</p>
+            <p class="pr-sub2">점수가 아니라 근거 개수입니다. “투자하라/말라”는 판정이 아닙니다.</p>
           </div>
         </div>
       </section>
@@ -1857,7 +1901,7 @@
     const unit = v.units[field] || 'eok';
     const n = parseMoney(raw);
     v[field] = n == null ? null : Math.round(n * UNIT_FACTOR[unit]);
-    if (field === 'market') v.marketSample = false;
+    if (field === 'market') { v.marketSample = false; v.marketSource = v.market == null ? null : 'input'; v.marketNote = '직접 입력한 비교 시세'; }
     const out = document.getElementById('val-' + field + '-won');
     if (out) out.textContent = v[field] == null ? (String(raw).trim() ? '숫자만 넣을 수 있습니다' : '값 없음') : wonShort(v[field]);
     recalcValue();
@@ -1985,6 +2029,7 @@
       const k = (j && j.keys) || {};
       S.api.search = !!((k.JUSO_KEY && k.JUSO_KEY.set) || (k.VWORLD_KEY && k.VWORLD_KEY.set));
       S.api.parcel = !!(k.VWORLD_KEY && k.VWORLD_KEY.set);
+      S.api.trade = !!(k.DATA_GO_KR_KEY && k.DATA_GO_KR_KEY.set);
     } catch (e) { /* 정적 서버(로컬 등)에서는 서버 함수가 없다 → 기존 Nominatim 경로 */ }
     S.api.checked = true;
     const src = $('.search-src') || $('#search-src');
@@ -2096,9 +2141,76 @@
       ${plans.length ? `<ul class="lu-list">${plans.slice(0, 18).map((u) => `<li>${esc(u.name)}${u.relation ? ` <span class="fact-src" style="display:inline">${esc(u.relation)}</span>` : ''}</li>`).join('')}</ul>`
         : `<p class="sub">${esc((p.landUsePlans && p.landUsePlans.note) || '목록을 받지 못했습니다.')}</p>`}
       <p class="fact-src">${esc((p.landUsePlans && p.landUsePlans.source) || '')}</p>
+      <div id="insp-trade">${S.trade && S.trade.pnu === p.pnu ? tradeBlockHTML(S.trade) : (S.api.trade ? '<p class="sub">주변 실거래가를 불러오는 중…</p>' : '')}</div>
       <div class="warn">${esc(p.disclaimer || '')}</div>
       <div class="srcs"><a class="src" href="${esc(p.links && p.links.eum || 'https://www.eum.go.kr/')}" target="_blank" rel="noopener">토지이음에서 확인</a></div>`;
     $('#inspector').hidden = false;
+    if (S.api.trade && !(S.trade && S.trade.pnu === p.pnu)) loadTrade(p);
+  }
+
+  /* ── 주변 실거래가 (국토부, 서버 /api/trade) ── */
+  function umdOf(addr) { // '경기도 용인시 처인구 원삼면 목신리 산12' → '원삼면 목신리'
+    const t = String(addr || '').trim().split(/\s+/);
+    let i = 0; t.forEach((w, k) => { if (/(시|군|구|도)$/.test(w)) i = k + 1; });
+    const rest = t.slice(i);
+    if (rest.length && /^(산)?\d/.test(rest[rest.length - 1])) rest.pop();
+    return rest.join(' ');
+  }
+  async function loadTrade(p) {
+    const addr = p.facts && p.facts.address && p.facts.address.value;
+    const umd = umdOf(addr), lawd = String(p.pnu || '').slice(0, 5);
+    if (!/^\d{5}$/.test(lawd)) return;
+    const q = (kind) => apiGet(`api/trade?kind=${kind}&lawd=${lawd}&months=3${umd ? '&umd=' + encodeURIComponent(umd) : ''}`).catch((e) => ({ ok: false, error: e.message }));
+    const [apt, land] = await Promise.all([q('apt'), q('land')]);
+    if (!S.parcel || S.parcel.pnu !== p.pnu) return; // 그사이 다른 필지를 골랐다
+    const F = p.facts || {};
+    S.trade = { pnu: p.pnu, umd, lawd, apt, land, areaM2: F.areaM2 && F.areaM2.value, jimok: F.landCategory && F.landCategory.value, label: addr };
+    const box = document.getElementById('insp-trade');
+    if (box) box.innerHTML = tradeBlockHTML(S.trade);
+    renderValueTrade();
+  }
+  const perPy = (perM2) => perM2 == null ? '' : ` <span class="fact-src" style="display:inline">평당 ${wonShort(perM2 * 3.3058)}</span>`;
+  function tradeBlockHTML(T, inValue) {
+    const head = `<h4 class="insp-h">주변 실거래가 ${infoBadge('official')}</h4>
+      <p class="fact-src">국토교통부 실거래가 · ${esc(T.umd || '같은 시군구')} · 최근 3개월 ${esc(((T.apt && T.apt.months) || []).slice(-1)[0] || '')}~ · 해제 거래 제외</p>`;
+    const part = (R, kind) => {
+      const tx = kind === 'apt' ? '아파트' : '토지';
+      if (!R || R.ok === false) return `<p class="sub">${tx} · ${infoBadge('unknown')} ${esc((R && R.error) || '자료 없음')}</p>`;
+      if (!R.count) return `<p class="sub">${tx} · 이 동네 최근 3개월 거래 없음</p>`;
+      const rows = R.items.slice(0, 3).map((t) => kind === 'apt'
+        ? `<li>${esc(t.name)} ${t.areaM2 ? Math.round(t.areaM2) + '㎡' : ''} ${t.floor != null ? t.floor + '층' : ''} · <b>${wonShort(t.priceWon)}</b> <span class="fact-src" style="display:inline">${esc(t.date || '')}</span></li>`
+        : `<li>${esc(t.jimok || '')} ${t.areaM2 ? Math.round(t.areaM2).toLocaleString('ko-KR') + '㎡' : ''}${t.share ? ' (' + esc(t.share) + ')' : ''} · <b>${wonShort(t.priceWon)}</b> <span class="fact-src" style="display:inline">${esc(t.date || '')}</span></li>`).join('');
+      return `<div class="trade-part"><p><b>${tx} ${R.count}건</b> · ㎡당 중앙값 <b>${wonShort(R.summary.medianPerM2)}</b>${perPy(R.summary.medianPerM2)}</p><ul class="lu-list">${rows}</ul></div>`;
+    };
+    // 이 필지에 적용한 계산값: 토지 ㎡당 중앙값 × 필지 면적
+    const lm = T.land && T.land.ok !== false && T.land.summary && T.land.summary.medianPerM2;
+    const est = lm && T.areaM2 ? Math.round(lm * T.areaM2) : null;
+    const estLine = est ? `<p class="sub">토지 ㎡당 중앙값 × 이 필지 면적 ≈ <b>${wonShort(est)}</b> ${infoBadge('calc')} <span class="fact-src" style="display:inline">시세 아님 · 지목·지분·도로조건이 달라 크게 다를 수 있음</span></p>
+      <button type="button" class="btn ghost mini" data-trade-use="land">이 값을 투자가치 '비교 시세'로</button>` : '';
+    const am = T.apt && T.apt.ok !== false && T.apt.count ? T.apt.items[0] : null;
+    const aptBtn = am && inValue ? `<button type="button" class="btn ghost mini" data-trade-use="apt">아파트 ㎡당 중앙값 × 면적으로</button>` : '';
+    return head + part(T.apt, 'apt') + part(T.land, 'land') + estLine + aptBtn;
+  }
+  function useTrade(kind) {
+    const T = S.trade; if (!T) return;
+    const v = S.value;
+    let won = null, note = '';
+    if (kind === 'land') {
+      const m = T.land && T.land.summary && T.land.summary.medianPerM2;
+      if (m && T.areaM2) { won = Math.round(m * T.areaM2); note = `토지 ㎡당 ${wonShort(m)} × ${Math.round(T.areaM2).toLocaleString('ko-KR')}㎡`; }
+    } else {
+      const m = T.apt && T.apt.summary && T.apt.summary.medianPerM2;
+      const raw = window.prompt('비교할 아파트 전용면적(㎡)을 넣으세요', '84');
+      const a = raw == null ? null : Number(String(raw).replace(/[^\d.]/g, ''));
+      if (m && a > 0) { won = Math.round(m * a); note = `아파트 ㎡당 ${wonShort(m)} × ${a}㎡`; }
+    }
+    if (won == null) { status('실거래 계산값을 만들 수 없습니다', 2400); return; }
+    v.market = won; v.marketSample = false; v.marketSource = 'trade'; v.marketNote = note + ' · ' + (T.umd || '');
+    v.units.market = unitFor(won);
+    if (!v.site && T.label && S.parcel && S.parcel.center) v.site = { lon: S.parcel.center[0], lat: S.parcel.center[1], label: T.label, note: '선택한 필지(연속지적도)', source: 'search' };
+    setTab('value');
+    renderValue();
+    status('비교 시세를 국토부 실거래 계산값으로 채웠습니다', 3000);
   }
   async function selectParcelAt(lon, lat) {
     if (!S.api.parcel || S.busy) return false;
@@ -2567,6 +2679,10 @@ way["natural"~"^(wood|water)$"](${a});
     $('#panel-body').addEventListener('click', (e) => {
       const an = e.target.closest('[data-analyze]');
       if (an) { analyzeAuction(an.dataset.analyze); return; }
+      const dm = e.target.closest('[data-demo]');
+      if (dm) { setDemo(dm.dataset.demo === 'on'); return; }
+      const tu = e.target.closest('[data-trade-use]');
+      if (tu) { useTrade(tu.dataset.tradeUse); return; }
       const vAct = e.target.closest('[data-val]');
       if (vAct) { handleValueAction(vAct.dataset.val); return; }
       const unitBtn = e.target.closest('#pane-value [data-unit]');
@@ -2737,12 +2853,31 @@ way["natural"~"^(wood|water)$"](${a});
     if (q) { $('#q').value = q; doSearch(q); }
   }
 
+  function setDemo(on) {
+    S.demo = !!on;
+    try { localStorage.setItem('ll-demo', on ? '1' : '0'); } catch (e) { /* noop */ }
+    const v = S.value;
+    if (on) primeValue();
+    else if (v.sample) {
+      Object.assign(v, { itemId: null, sample: null, appraisal: null, minPrice: null, site: null });
+      if (v.marketSource === 'sample') Object.assign(v, { market: null, marketSample: false, marketSource: null, marketNote: '' });
+    }
+    renderAuction();
+    renderValue();
+    drawAnalysisPin();
+    status(on ? '데모 모드 · 가짜 경·공매 물건을 표시합니다' : '데모 모드를 껐습니다', 2600);
+  }
+
   /* ────────────────────────── 시작 ────────────────────────── */
   function start() {
     initThree();
     initDataGovAdapter();
     bind();
-    primeValue();
+    $('#inspector').addEventListener('click', (e) => {
+      const tu = e.target.closest('[data-trade-use]');
+      if (tu) useTrade(tu.dataset.tradeUse);
+    });
+    if (S.demo) primeValue();
     loadZone('hs');
     detectApi();
     applyTheme(S.theme, true); // 기본 화면은 밤(다크 네이비) — 버튼·라벨 상태를 맞춘다
@@ -2751,10 +2886,10 @@ way["natural"~"^(wood|water)$"](${a});
     else if (h.get('q')) { $('#q').value = h.get('q'); doSearch(h.get('q')); }
     window.__landlens = {
       S, L, camera, controls, scene, loadZone, flyTo, applyTheme, setXray, setTab, doSearch,
-      valueSite, valueNumbers, valueScore, planCatalyst, analyzeAuction, renderValue,
+      valueSite, valueNumbers, valueSignals, planCatalyst, analyzeAuction, renderValue,
       buildPrintReport, openReport, reportHTML,
       dataGov: window.LANDLENS_DATA_GOV_ADAPTER,
-      drawParcel, showParcelCard, selectParcelAt, detectApi,
+      drawParcel, showParcelCard, selectParcelAt, detectApi, setDemo, useTrade, loadTrade, tradeBlockHTML, umdOf,
     };
   }
 

@@ -668,3 +668,25 @@ ul.tight li::marker{color:var(--ink3)}
 .info-line .fact-src,.res-k .badge,.zone-addr .badge{margin-left:2px}
 .badge-legend dt{display:flex;align-items:center}
 .badge-legend dd{font-size:11.5px}
+
+/* S4 · 실거래·데모 모드·신호 개수 */
+.trade-part{margin:6px 0 4px}
+.trade-part p{margin:0 0 3px;font-size:12.5px}
+#insp-trade .btn,.val-trade .btn{margin:4px 6px 2px 0}
+.val-trade .row{display:flex;align-items:center;gap:6px}
+.demo-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 12px;margin-bottom:10px;border-radius:12px;
+  background:var(--gold-soft);border:1px solid rgba(229,197,146,.3);font-size:12px}
+.demo-bar span{color:var(--ink3)}
+.demo-bar .btn{margin-left:auto}
+.demo-card{border-style:dashed}
+.sig-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sig{border-radius:12px;padding:9px 6px;text-align:center;background:var(--card2);border:1px solid var(--line)}
+.sig b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.sig span{font-size:11px;color:var(--ink3)}
+.sig.pos b{color:var(--ok, #4ade80)}
+.sig.warn b{color:var(--chk)}
+.sig.todo b{color:var(--ink2, #cbd5e1)}
+.sig-list{margin:8px 0 0;padding-left:18px;font-size:12px}
+.sig-list.pos li::marker{color:var(--ok, #4ade80)}
+.sig-list.warn li::marker{color:var(--chk)}
+@media print{.pr-score>b span{margin:0 1.6mm 0 .4mm}}
