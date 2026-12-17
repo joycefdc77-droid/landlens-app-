@@ -83,3 +83,21 @@ test('parcel: 응답·오류에 키가 새지 않는다', async () => {
   const j = await body(await parcel(ctx('/api/parcel?lon=127.0955&lat=37.1995')));
   assert.ok(!JSON.stringify(j).includes('vvvvvvvv'));
 });
+
+test('trade: XML 파싱·해제거래 제외·㎡당 중앙값·키 미노출', async () => {
+  const { onRequestGet, parseItems } = await import('../functions/api/trade.js');
+  const xml = `<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items>
+    <item><aptNm>동탄역 시범</aptNm><dealAmount>  85,000</dealAmount><excluUseAr>84.9</excluUseAr><floor>12</floor><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>3</dealDay><umdNm>여울동</umdNm><jibun>1</jibun><cdealType> </cdealType></item>
+    <item><aptNm>취소건</aptNm><dealAmount>90,000</dealAmount><excluUseAr>84.9</excluUseAr><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>5</dealDay><umdNm>여울동</umdNm><cdealType>O</cdealType></item>
+    </items><totalCount>2</totalCount></body></response>`;
+  assert.equal(parseItems(xml).items.length, 2);
+  globalThis.fetch = async (u) => { assert.match(String(u), /serviceKey=/); return new Response(xml, { status: 200 }); };
+  const res = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=apt&lawd=41597&ym=202611&months=1'), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
+  const j = await res.json();
+  assert.equal(j.ok, true); assert.equal(j.count, 1); assert.equal(j.items[0].priceWon, 850000000);
+  assert.equal(j.summary.medianPerM2, Math.round(850000000 / 84.9));
+  assert.ok(!JSON.stringify(j).includes('SECRET-DATA-KEY'));
+  globalThis.fetch = async () => new Response('<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>', { status: 200 });
+  const bad = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=land&lawd=41597&ym=202610&months=1'), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
+  assert.equal(bad.status, 502); const bj = await bad.json(); assert.match(bj.error.message, /NOT_REGISTERED/); assert.ok(!JSON.stringify(bj).includes('SECRET'));
+});
