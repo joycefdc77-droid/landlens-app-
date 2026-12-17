@@ -2154,6 +2154,7 @@
     let i = 0; t.forEach((w, k) => { if (/(시|군|구|도)$/.test(w)) i = k + 1; });
     const rest = t.slice(i);
     if (rest.length && /^(산)?\d/.test(rest[rest.length - 1])) rest.pop();
+    if (rest.length && rest[rest.length - 1] === '산') rest.pop(); // '산 161-1' 처럼 띄어 쓴 경우
     return rest.join(' ');
   }
   async function loadTrade(p) {
