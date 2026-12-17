@@ -115,7 +115,7 @@
       facts: {
         address: off(p.addr || null, SRC_CB),
         jibun: off(lot || null, SRC_CB),
-        landCategory: off(cat ? (JIMOK[cat] ? `${JIMOK[cat]}(${cat})` : cat) : null, SRC_CB + ' 지번 표기'),
+        landCategory: off(cat ? (JIMOK[cat] && JIMOK[cat] !== cat ? `${JIMOK[cat]}(${cat})` : cat) : null, SRC_CB + ' 지번 표기'),
         areaM2: area ? { value: area, status: 'estimated', source: '연속지적도 경계로 계산 (토지대장 면적과 다를 수 있음)' } : { value: null, status: 'unknown', source: '경계 없음' },
         zoning: off(zones.join(' · ') || null, SRC_UQ),
         officialPricePerM2: p.jiga ? off(+p.jiga, SRC_CB + ' 개별공시지가', gosi) : { value: null, status: 'unknown', source: '개별공시지가 미공시 (새로 나뉜 필지 등은 다음 공시 전까지 비어 있음)' },
