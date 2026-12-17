@@ -34,10 +34,35 @@
     const eok = Math.floor(n / 1e8), man = Math.round((n % 1e8) / 1e4);
     return (eok ? eok + '억 ' : '') + (man ? man.toLocaleString('ko-KR') + '만 ' : '') + '원';
   }
+  /* 계획 '단계'(확정·추진·검토)는 정보 상태와 다른 축이므로 테두리형으로 구분 */
   function stageBadge(stage) {
     const map = { '확정': ['confirm', '확정'], '추진': ['progress', '추진'], '검토': ['check', '검토'] };
-    const [cls, label] = map[stage] || ['unknown', stage || '미확인'];
-    return `<span class="badge ${cls}">${esc(label)}</span>`;
+    const [cls, label] = map[stage] || ['unknown', stage || '미표기'];
+    return `<span class="badge stage ${cls}" title="원문에 적힌 계획 절차 단계">단계 ${esc(label)}</span>`;
+  }
+  /* 정보 상태 배지 — 화면 전체 공통 (건물·필지·계획·가격) */
+  const INFO = {
+    official: ['confirm', '공식 확인', '공공기관 원문·공공데이터로 확인한 값'],
+    estimated: ['progress', '추정', '규칙·보도·커뮤니티 자료로 추정한 값'],
+    unknown: ['unknown', '미확인', '자료가 없거나 대조하지 않은 값'],
+    sample: ['sample', '샘플', '화면 시연용 가짜 값 · 실제 물건 아님'],
+    input: ['neutral', '입력값', '사용자가 넣은 값'],
+    calc: ['neutral', '계산값', '입력값·공식값으로 계산한 값 · 시세 아님'],
+  };
+  function infoBadge(st) {
+    const [cls, label, tip] = INFO[st] || INFO.unknown;
+    return `<span class="badge info ${cls}" title="${esc(tip)}">${label}</span>`;
+  }
+  function infoLine(st, source, asOf) {
+    return `${infoBadge(st)}<span class="fact-src">${esc(source || '')}${asOf ? ' · ' + esc(asOf) : ''}</span>`;
+  }
+  /* 출처 목록으로 근거 상태 판단: 정부·지자체(go.kr) 원문이 있으면 공식, 보도만 있으면 추정 */
+  function sourceStatus(sources) {
+    const hosts = (sources || []).map(([, u]) => { try { return new URL(u).host; } catch (e) { return ''; } });
+    const gov = hosts.filter((h) => /\.go\.kr$/.test(h)).length;
+    if (gov) return { st: 'official', label: `공공기관 원문 ${gov}건${hosts.length > gov ? ' · 보도 ' + (hosts.length - gov) + '건' : ''}` };
+    if (hosts.length) return { st: 'estimated', label: `언론 보도 ${hosts.length}건 · 공공기관 원문 미확보` };
+    return { st: 'unknown', label: '출처 없음' };
   }
   function srcLinks(sources) {
     if (!sources || !sources.length) return '';
@@ -964,8 +989,8 @@
     const addr = S.target
       ? `<p class="zone-addr"><span class="k">검색 지점</span>${esc(S.target.label)}</p>
          <p class="zone-addr"><span class="k">좌표</span>${S.target.lat.toFixed(6)}, ${S.target.lon.toFixed(6)} · 반경 ${(S.radius / 1000).toFixed(0)} km</p>`
-      : `<p class="zone-addr"><span class="k">도로명</span>${esc(z.road || '미표기')}</p>
-         <p class="zone-addr"><span class="k">지번</span>${esc(z.lot || '미표기')}</p>`;
+      : `<p class="zone-addr"><span class="k">도로명</span>${esc(z.road || '미표기')} ${infoBadge(z.road ? 'official' : 'unknown')}</p>
+         <p class="zone-addr"><span class="k">지번</span>${esc(z.lot || '미표기')} ${infoBadge(z.lot ? (z.change ? 'estimated' : 'official') : 'unknown')}</p>`;
     el.innerHTML = `
       <div class="zone-title">
         <h2>${esc(z.title)}</h2><span class="city">${esc(z.city)}</span>
@@ -1015,6 +1040,7 @@
         <h3>${esc(p.name)}</h3>
         <p class="ref">범위 ${esc(p.scope)} · ${esc(p.date || '일자 미표기')} · ${esc(p.ref)}</p>
         <p>${esc(p.detail)}</p>
+        <p class="info-line"><span class="k">근거</span>${(() => { const r = sourceStatus(p.sources); return infoLine(r.st, r.label, '확인 ' + L.evidenceChecked); })()}</p>
         ${srcLinks(p.sources)}
       </article>`;
     }).join('');
@@ -1031,7 +1057,8 @@
               <span class="dist">${refLabel()}에서 직선 ${kmText(d)}</span>
             </div>
             <p>${esc(n.stageNote)}</p>
-            <p class="meta">${esc(n.coordNote)}</p>
+            <p class="info-line"><span class="k">단계 근거</span>${(() => { const r = sourceStatus(n.sources); return infoLine(r.st, r.label, '확인 ' + L.evidenceChecked); })()}</p>
+            <p class="info-line"><span class="k">지도 위치</span>${infoLine('estimated', n.coordNote || '대표 지점 좌표')}</p>
             <button class="go" data-node="${esc(n.id)}">지도에서 보기 →</button>
             ${srcLinks(n.sources)}
           </div>
@@ -1067,7 +1094,7 @@
       const rate = it.appraisal ? Math.round((it.minPrice / it.appraisal) * 100) : null;
       return `<article class="card">
         <div class="top row">
-          <span class="badge sample">시범 샘플 데이터</span>
+          ${infoBadge('sample')}<span class="meta">실제 물건 아님</span>
           <span class="badge neutral">${esc(it.channel)}</span>
           <span class="badge neutral">${esc(zone.label)}</span>
         </div>
@@ -1356,12 +1383,12 @@
     return `<div class="card val-results">
       <div class="section-head"><h3>계산 결과</h3><span class="note">입력 즉시</span></div>
       <div class="res">
-        <div class="res-k">① 감정가 대비 할인율</div>
+        <div class="res-k">① 감정가 대비 할인율 ${infoBadge('calc')}</div>
         <div class="res-v" id="res-discount">${pct(n.discount)}</div>
         <div class="res-s">최저매각가 ${wonShort(v.minPrice)} / 감정가 ${wonShort(v.appraisal)}${n.minRate != null ? ' · 감정가의 ' + pct(n.minRate) + ' 수준' : ''}</div>
       </div>
       <div class="res">
-        <div class="res-k">② 최근 시세 대비 예상 시세차익</div>
+        <div class="res-k">② 최근 시세 대비 예상 시세차익 ${infoBadge('calc')}</div>
         <div class="res-v ${n.gain != null && n.gain < 0 ? 'neg' : ''}" id="res-gain">${n.gain == null ? '비교 시세를 입력하세요' : wonShort(n.gain) + ' · ' + pct(n.gainRate)}</div>
         <div class="res-s">${n.gain == null ? '최근 실거래 시세를 넣으면 시세차익을 계산합니다.' : `시세 ${wonShort(v.market)} − 최저가 ${wonShort(v.minPrice)}${n.entryRate != null ? ' · 투입(최저가) 대비 ' + (n.entryRate > 0 ? '+' : '') + pct(n.entryRate) : ''}`}</div>
       </div>
@@ -1387,7 +1414,7 @@
     return `<div class="card val-card">
       <div class="top">
         <span class="badge neutral">투자가치 종합</span>
-        <span class="badge sample">참고용 분석 요약</span>
+        ${infoBadge('calc')}<span class="meta">참고용 분석 요약</span>
       </div>
       <div class="score">
         <div class="score-num" id="val-score">${total == null ? '—' : total}<span>/100</span></div>
@@ -1403,6 +1430,7 @@
         <dt>계획 호재</dt><dd>${cat ? esc(cat.text) : '지점 없음'} → ${planScore == null ? '—' : planScore + '/40'}</dd>
         <dt>호재 개수</dt><dd>1km 안 ${cat ? cat.in1 : 0}곳 · 3km 안 ${cat ? cat.in3 : 0}곳 (확정·추진)</dd>
         <dt>확인 항목</dt><dd>${checked}/${VALUE_CHECKS.length} 확인</dd>
+        <dt>자료 상태</dt><dd>가격 ${infoBadge(v.marketSample ? 'sample' : 'input')} · 계획 단계 ${infoBadge('official')}<span class="fact-src">기준 ${esc(L.evidenceChecked)} · 거리는 직선 계산값</span></dd>
       </dl>
       <div class="chk-list">
         ${VALUE_CHECKS.map(([k, label, desc]) => `<label class="chk-item"><input type="checkbox" class="chk" data-check="${k}" ${v.checks[k] ? 'checked' : ''}><span><b>${esc(label)}</b> ${esc(desc)}</span></label>`).join('')}
@@ -1867,11 +1895,19 @@
         </dl>
       </div>
       <div class="card">
+        <h3>배지 읽는 법</h3>
+        <dl class="kv badge-legend">
+          ${Object.keys(INFO).map((k) => `<dt>${infoBadge(k)}</dt><dd>${esc(INFO[k][2])}</dd>`).join('')}
+          <dt>${stageBadge('확정')}</dt><dd>계획 원문에 적힌 절차 단계(확정·추진·검토). 정보의 확실성과는 다른 축입니다.</dd>
+        </dl>
+      </div>
+      <div class="card">
         <h3>확인해야 할 한계</h3>
         <ul class="tight">
           ${(z.limits || []).map((t) => `<li>${esc(t)}</li>`).join('')}
           <li>OSM은 지역 커뮤니티 자료입니다. 규제·공적 경계·공시 높이의 근거로 쓰지 않습니다.</li>
-          <li>주소 검색은 공용 지오코더(Nominatim) 결과입니다. 필지 경계를 식별하지 않으며, 지번 검색은 행정동 중심점으로 떨어질 수 있습니다.</li>
+          <li>주소 검색은 브이월드·도로명주소(공식)를 먼저 쓰고, 찾지 못하면 공용 지오코더(Nominatim)로 대신합니다. 이때는 필지를 식별하지 못하고 행정동 중심점으로 떨어질 수 있습니다.</li>
+          <li>필지 면적은 연속지적도 경계로 계산한 추정값입니다. 토지대장 면적과 다를 수 있습니다.</li>
           <li>계획의 '확정·추진·검토'는 원문에 적힌 절차 단계이며, 개별 필지의 적용 여부는 별도 대조가 필요합니다.</li>
         </ul>
       </div>
