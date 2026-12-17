@@ -1286,7 +1286,7 @@
     const n = valueNumbers();
     const cat = planCatalyst(valueSite());
     const pos = [], warn = [], todo = [];
-    if (n.gainRate == null) todo.push('비교 시세가 없어 가격 여력을 판단하지 않았습니다');
+    if (n.gainRate == null) todo.push(v.minPrice == null ? '최저매각가가 없어 가격 여력을 판단하지 않았습니다' : '비교 시세가 없어 가격 여력을 판단하지 않았습니다');
     else if (n.gainRate >= 15) pos.push(`최저가가 비교 시세보다 ${pct(n.gainRate)} 낮음`);
     else if (n.gainRate < 0) warn.push(`최저가가 비교 시세보다 ${pct(-n.gainRate)} 높음`);
     else warn.push(`비교 시세와 차이가 ${pct(n.gainRate)}로 얇음`);
@@ -1298,7 +1298,7 @@
     else if (cat) warn.push('3km 안에 확정·추진 계획 거점 없음');
     VALUE_CHECKS.forEach(([k, label]) => { if (!v.checks[k]) todo.push(label + ' 확인 전'); });
     let band;
-    if (n.gainRate == null) band = ['판정 대기', '비교 시세를 넣으면 판정합니다.', 'unknown'];
+    if (n.gainRate == null) band = ['판정 대기', v.minPrice == null ? '최저매각가(또는 매입 예정가)와 비교 시세를 넣으면 판정합니다.' : '비교 시세를 넣으면 판정합니다.', 'unknown'];
     else if (pos.length >= 2 && !warn.length) band = ['긍정 신호 우세', '가격 여력과 계획 호재가 함께 있습니다.', 'confirm'];
     else if (pos.length > warn.length) band = ['긍정 신호 일부', '주의 항목을 먼저 확인하세요.', 'progress'];
     else if (pos.length && pos.length === warn.length) band = ['근거 엇갈림', '긍정 신호와 주의 신호가 같이 있습니다.', 'check'];
@@ -2177,10 +2177,12 @@
     if (!R || R.ok === false || !R.items) return { n: 0, median: null, jimok: '' };
     const jm = String(T.jimok || '').replace(/\(.*\)/, '').trim();
     const rows = R.items.filter((t) => t.perM2 != null && !/지분/.test(t.share || '') && (!jm || t.jimok === jm));
-    const per = rows.map((t) => t.perM2).sort((a, b) => a - b);
-    const h = per.length >> 1;
-    const median = per.length >= 3 ? (per.length % 2 ? per[h] : Math.round((per[h - 1] + per[h]) / 2)) : null;
-    return { n: per.length, median, jimok: jm };
+    const med = (a) => { const x = a.slice().sort((p, q) => p - q), h = x.length >> 1; return x.length ? (x.length % 2 ? x[h] : Math.round((x[h - 1] + x[h]) / 2)) : null; };
+    const per = rows.map((t) => t.perM2);
+    const areaMed = med(rows.map((t) => t.areaM2).filter((v) => v > 0));
+    // 규모가 5배 넘게 다르면 ㎡당 가격을 그대로 곱할 수 없다(대규모 필지는 ㎡당 가격이 크게 낮다)
+    const sizeOk = !(T.areaM2 && areaMed) || (T.areaM2 / areaMed <= 5 && areaMed / T.areaM2 <= 5);
+    return { n: per.length, median: per.length >= 3 && sizeOk ? med(per) : null, jimok: jm, areaMed, sizeOk };
   }
   const ymText = (ms) => { const a = (ms || []).slice().sort(); return a.length ? `${a[0].slice(0, 4)}.${a[0].slice(4)}~${a[a.length - 1].slice(4)}월` : ''; };
   function tradeBlockHTML(T, inValue) {
@@ -2200,7 +2202,9 @@
     const est = lc.median && T.areaM2 ? Math.round(lc.median * T.areaM2) : null;
     const estLine = est ? `<p class="sub">같은 지목(${esc(lc.jimok || '전체')}) 단독 거래 ${lc.n}건 ㎡당 중앙값 ${wonShort(lc.median)} × 이 필지 면적 ≈ <b>${wonShort(est)}</b> ${infoBadge('calc')} <span class="fact-src" style="display:inline">시세 아님 · 위치·도로·규모 차이로 크게 다를 수 있음</span></p>
       <button type="button" class="btn ghost mini" data-trade-use="land">이 값을 투자가치 '비교 시세'로</button>`
-      : (T.land && T.land.ok !== false && T.land.count ? `<p class="sub">${infoBadge('unknown')} 같은 지목(${esc(lc.jimok || '-')}) 단독 거래가 ${lc.n}건뿐이라 이 필지에 적용한 계산값은 만들지 않았습니다.</p>` : '');
+      : (T.land && T.land.ok !== false && T.land.count ? `<p class="sub">${infoBadge('unknown')} ${lc.n >= 3 && !lc.sizeOk
+          ? `같은 지목 거래(중앙 ${Math.round(lc.areaMed).toLocaleString('ko-KR')}㎡)와 이 필지(${Math.round(T.areaM2).toLocaleString('ko-KR')}㎡)의 규모 차이가 커서`
+          : `같은 지목(${esc(lc.jimok || '-')}) 단독 거래가 ${lc.n}건뿐이라`} 이 필지에 적용한 계산값은 만들지 않았습니다.</p>` : '');
     const am = T.apt && T.apt.ok !== false && T.apt.count ? T.apt.items[0] : null;
     const aptBtn = am && inValue ? `<button type="button" class="btn ghost mini" data-trade-use="apt">아파트 ㎡당 중앙값 × 면적으로</button>` : '';
     return head + part(T.apt, 'apt') + part(T.land, 'land') + estLine + aptBtn;
