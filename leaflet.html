@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>랜드렌즈 안내문 (A4 인쇄용)</title>
+<meta name="robots" content="noindex">
+<style>
+  @page{size:A4;margin:0}
+  *{box-sizing:border-box}
+  body{margin:0;background:#e2e8f0;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#0b1424;word-break:keep-all}
+  .tools{max-width:210mm;margin:14px auto;display:flex;gap:10px;align-items:center;font-size:13px;color:#334155}
+  .tools button{padding:9px 14px;border:0;border-radius:9px;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;font:inherit}
+  .sheet{width:210mm;height:297mm;margin:0 auto 20px;background:#fff;padding:16mm 16mm 12mm;display:flex;flex-direction:column;box-shadow:0 10px 30px -18px rgba(0,0,0,.4)}
+  @media print{body{background:#fff}.tools{display:none}.sheet{margin:0;box-shadow:none}}
+  .top{display:flex;align-items:center;gap:8px;font-size:12pt;font-weight:800}
+  .top span{font-size:9pt;font-weight:600;color:#0369a1;background:#e0f2fe;border-radius:99px;padding:1mm 3mm}
+  h1{font-size:30pt;line-height:1.18;letter-spacing:-.03em;margin:8mm 0 4mm}
+  .lead{font-size:12.5pt;line-height:1.6;color:#334155;margin:0 0 7mm}
+  .shot{border-radius:5mm;background:linear-gradient(135deg,#0b1424,#12305a);color:#e2e8f0;padding:6mm 7mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm 7mm;font-size:10.5pt}
+  .shot b{color:#fde68a}
+  .shot .k{color:#94a3b8;font-size:9pt}
+  .feat{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:7mm 0}
+  .feat div{border:0.3mm solid #e2e8f0;border-radius:4mm;padding:4mm}
+  .feat h3{margin:0 0 1.5mm;font-size:11.5pt}
+  .feat p{margin:0;font-size:9.8pt;line-height:1.5;color:#334155}
+  .badges{display:flex;gap:2mm;align-items:center;font-size:9.5pt;color:#64748b;margin-bottom:6mm}
+  .b{font-weight:700;border-radius:99px;padding:.8mm 3mm;font-size:9pt}
+  .b.o{background:#d1fae5;color:#047857}.b.e{background:#e0f2fe;color:#0369a1}.b.u{background:#f1f5f9;color:#64748b}
+  .qrs{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:auto}
+  .qr{display:flex;gap:4mm;align-items:center;border:0.4mm solid #0b1424;border-radius:4mm;padding:4mm}
+  .qr img{width:30mm;height:30mm}
+  .qr h4{margin:0 0 1mm;font-size:12pt}
+  .qr p{margin:0;font-size:9.2pt;color:#334155;line-height:1.45}
+  .free{margin:6mm 0 0;padding:4mm 5mm;border-radius:4mm;background:#fef3c7;font-size:11pt}
+  .stamp{margin-top:5mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:9pt;color:#64748b}
+  .stamp .box{border:0.3mm dashed #94a3b8;border-radius:3mm;width:70mm;height:18mm;display:flex;align-items:center;justify-content:center;color:#94a3b8}
+  .foot{margin-top:4mm;font-size:7.6pt;color:#94a3b8;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="tools"><button onclick="print()">인쇄 / PDF로 저장</button><span>A4 한 장 · 방문 영업 때 두고 오는 안내문입니다. 아래 점선 칸에 명함을 붙이거나 연락처를 적으세요.</span></div>
+<article class="sheet">
+  <div class="top">랜드렌즈 <span>공인중개사용</span></div>
+  <h1>매물 필지를<br>3D로 설명하세요</h1>
+  <p class="lead">주소만 넣으면 <b>필지 경계 · 공시지가 · 용도지역 · 주변 실거래가 · 2030·2040 계획 거점</b>이 3D 지도 한 화면에. 매물 페이지에 붙이고, 사무소 이름이 들어간 상담 리포트로 뽑으세요.</p>
+
+  <div class="shot">
+    <div><div class="k">예시 · 용인시 처인구 삼가동 556</div><b>중심상업지역</b> · 공시지가 335만 원/㎡</div>
+    <div><div class="k">주변 실거래 (최근 3개월, 같은 동)</div>아파트 48건 · ㎡당 중앙값 <b>479만 원</b></div>
+    <div><div class="k">필지</div>연속지적도 경계 · 면적 · 지목</div>
+    <div><div class="k">계획</div>확정·추진 거점까지 거리 · 원문 링크</div>
+  </div>
+
+  <div class="feat">
+    <div><h3>① 매물 페이지에 붙이기</h3><p>코드 한 줄. 지도 위에 사무소 이름·전화가 표시됩니다.</p></div>
+    <div><h3>② 상담 리포트 PDF</h3><p>사무소 로고가 들어간 A4 리포트. 가격·계획·확인 목록·면책 고지.</p></div>
+    <div><h3>③ 링크로 보내기</h3><p>카톡·문자 링크로 고객 휴대폰에서 같은 화면을.</p></div>
+  </div>
+
+  <div class="badges"><span class="b o">공식 확인</span><span class="b e">추정</span><span class="b u">미확인</span> 모든 값에 출처와 함께 표시 — 어디까지 확인된 정보인지 숨기지 않습니다.</div>
+
+  <div class="qrs">
+    <div class="qr"><img src="/assets/qr-demo.svg" alt="시연 QR"><div><h4>지금 바로 보기</h4><p>동탄역 일대 필지·계획·실거래를 휴대폰에서 바로 열어 보세요.</p></div></div>
+    <div class="qr"><img src="/assets/qr-partner.svg" alt="안내 QR"><div><h4>무료 시범 신청</h4><p>매물 2~3개로 임베드와 리포트를 먼저 만들어 드립니다.</p></div></div>
+  </div>
+
+  <div class="free"><b>시범 기간 무료</b> · 유료(예정 월 29,000원)로 바뀌기 전에 먼저 안내드리고, 원치 않으면 그대로 종료됩니다.</div>
+
+  <div class="stamp">
+    <div>landlens-kr.pages.dev/partner.html</div>
+    <div class="box">명함 · 연락처</div>
+  </div>
+  <p class="foot">지도 데이터 © OpenStreetMap 기여자(ODbL) · 공공데이터: 국토교통부(브이월드, 실거래가) · 예시 수치는 2026년 12월 조회값이며 바뀔 수 있습니다. 랜드렌즈는 정보 제공 도구이며 투자 권유를 하지 않습니다.</p>
+</article>
+</body>
+</html>
