@@ -690,3 +690,24 @@ ul.tight li::marker{color:var(--ink3)}
 .sig-list.pos li::marker{color:var(--ok, #4ade80)}
 .sig-list.warn li::marker{color:var(--chk)}
 @media print{.pr-score>b span{margin:0 1.6mm 0 .4mm}}
+
+/* S5 · 임베드 모드 · 발행자 */
+#app.embed .brand,#app.embed #presets,#app.embed .search-opts .hint-inline{display:none}
+#app.embed-nosearch .search-wrap{display:none}
+.embed-bar{display:flex;align-items:center;gap:8px;padding:10px 16px 6px;font-size:12.5px}
+.embed-bar img{height:22px;max-width:90px;object-fit:contain;border-radius:4px}
+.embed-bar .eb-name{font-weight:700;color:var(--ink)}
+.embed-bar .eb-name a{font-weight:500;color:var(--accent);margin-left:4px}
+.embed-bar .eb-full{margin-left:auto;font-size:11.5px;color:var(--ink3);white-space:nowrap}
+#app.embed #map-legend{display:none}
+.brand-box summary{cursor:pointer;font-size:13px}
+.brand-form{display:grid;gap:7px;margin-top:10px}
+.brand-form input{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:12.5px}
+.brand-form .btn{justify-self:start}
+@media print{
+  .pr-brand-co{white-space:normal;display:flex;flex-direction:column;align-items:flex-start;gap:.6mm;max-width:52mm}
+  .pr-brand-co img{max-height:11mm;max-width:40mm;object-fit:contain}
+  .pr-brand-co b{font-size:11pt;line-height:1.15}
+  .pr-brand-co small{font-size:7.5pt;color:#475569}
+  .pr-brand-co span{font-size:6.8pt;color:#94a3b8;letter-spacing:.02em}
+}

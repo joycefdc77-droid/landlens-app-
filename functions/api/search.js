@@ -4,6 +4,7 @@
  * 두 결과를 PNU 기준으로 합친다. 좌표가 없는 후보는 화면에서 /api/parcel?pnu= 로 위치를 얻는다.
  */
 import { json, err, cachedFetch, vworldBase, makePnu } from '../_lib/common.js';
+import { sameSite, partnerOf } from '../_lib/auth.js';
 
 const JUSO = 'https://business.juso.go.kr/addrlink/addrLinkApi.do';
 const VW_SEARCH = 'https://api.vworld.kr/req/search';
@@ -50,6 +51,7 @@ async function viaVworld(ctx, q, category) {
 }
 
 export async function onRequestGet(ctx) {
+  if (!sameSite(ctx.request) && !partnerOf(ctx.request, ctx.env).partner) return err('forbidden', '이 API는 랜드렌즈 화면 또는 등록된 파트너 키로만 쓸 수 있습니다.', 403);
   const q = (new URL(ctx.request.url).searchParams.get('q') || '').trim();
   if (q.length < 2) return err('bad_query', '검색어를 2글자 이상 입력하세요.');
   if (q.length > 80) return err('bad_query', '검색어가 너무 깁니다.');

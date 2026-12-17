@@ -126,6 +126,14 @@ node tools/build_bundle.mjs                                 # data/bundle.js 생
 
 새 구역을 넣을 때는 `data/places.json`에 구역 정보(`dataFrom: "zones"`)를 먼저 추가합니다.
 
+### 0.4 변경 (S5 · B2B)
+- **임베드 모드** `?embed=1&pnu=|lon,lat|q=&brand=&tel=&logo=&theme=&tab=&search=0` — 사무소 띠, '크게 보기' 링크, 부모 창 postMessage
+- **임베드 코드 만들기** 페이지 `/embed.html` (미리보기·복사)
+- **발행자 리포트**: 투자가치 탭 '리포트 발행자'(사무소명·담당자·전화·로고) → 인쇄 리포트 머리글·상담자 칸
+- **파트너 API v1** `/api/v1`, `/api/v1/trade`, `/api/v1/plans` — `X-LandLens-Key`, 환경변수 `PARTNER_KEYS`
+- 내부 `/api/trade`·`/api/search`는 같은 사이트 또는 파트너 키만 허용 (무료 한도 보호)
+- 일반 화면도 `?pnu=`·`?q=` 링크로 바로 열림. 안내: `docs/PARTNER.md`
+
 ### 0.4 변경 (S4 · 실거래가·데모 모드·신호 개수)
 - 서버 함수 `/api/trade?kind=apt|land&lawd=&ym=&months=&umd=`: 국토부 아파트·토지 매매 실거래가(공공데이터포털, 환경변수 `DATA_GO_KR_KEY`), 해제 거래 제외, 월별 캐시
 - 필지 카드에 **주변 실거래가**(같은 동, 최근 3개월, ㎡당 중앙값·최근 거래) — 공식 확인. 토지 중앙값 × 필지 면적은 계산값

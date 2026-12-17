@@ -3,6 +3,7 @@
  * 같은 시군구·같은 달 응답은 캐시(지난달 이전 7일, 이번 달 6시간)해 무료 한도(일 1,000회)를 아낀다.
  */
 import { json, err, safeUrl } from '../_lib/common.js';
+import { sameSite, partnerOf } from '../_lib/auth.js';
 
 const EP = {
   apt: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade',
@@ -80,6 +81,12 @@ async function fetchMonth(ctx, kind, lawd, ym, key) {
 }
 
 export async function onRequestGet(ctx) {
+  // 무료 한도를 지키기 위해 우리 화면 또는 등록된 파트너만 쓴다
+  if (!sameSite(ctx.request) && !partnerOf(ctx.request, ctx.env).partner) return err('forbidden', '이 API는 랜드렌즈 화면 또는 등록된 파트너 키로만 쓸 수 있습니다. /api/v1 을 보세요.', 403);
+  return tradeHandler(ctx);
+}
+
+export async function tradeHandler(ctx) {
   const sp = new URL(ctx.request.url).searchParams;
   const key = (ctx.env.DATA_GO_KR_KEY || '').trim();
   if (!key) return err('not_configured', '서버에 DATA_GO_KR_KEY가 없습니다.', 503);

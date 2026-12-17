@@ -1349,6 +1349,17 @@
         </button>
         <p class="report-hint"><span class="report-tag">B2B 상담용</span> A4 리포트로 출력됩니다 · 인쇄 창에서 <b>PDF로 저장</b>을 고르세요</p>
       </div>
+      <details class="card brand-box" id="brand-box">
+        <summary>리포트 발행자 (중개사무소) ${loadBrand().name ? '· <b>' + esc(loadBrand().name) + '</b>' : '· 미입력'}</summary>
+        <div class="brand-form">
+          <input id="br-name" maxlength="40" placeholder="사무소명 (예: 동탄역 OO공인중개사)" value="${esc(loadBrand().name)}">
+          <input id="br-person" maxlength="30" placeholder="담당자" value="${esc(loadBrand().person)}">
+          <input id="br-tel" maxlength="20" inputmode="tel" placeholder="전화" value="${esc(loadBrand().tel)}">
+          <input id="br-logo" maxlength="300" placeholder="로고 이미지 주소 (https://…, 선택)" value="${esc(loadBrand().logo)}">
+          <button type="button" class="btn mini" data-val="brand-save">저장</button>
+          <p class="meta">입력값은 이 브라우저에만 저장되고, 인쇄 리포트 머리글과 상담자 칸에 들어갑니다.</p>
+        </div>
+      </details>
       <div id="val-card"></div>
       <div class="card val-site">
         <div class="row">
@@ -1564,7 +1575,24 @@
   /* ══════════════════════ B2B 인쇄·PDF 리포트 ══════════════════════
      화면과 인쇄가 같은 숫자를 쓰도록, 리포트는 renderValue() 때마다 다시 만든다.
      화면에서는 숨기고 @media print 에서만 A4 용지로 보인다(styles.css). */
-  const SITE_URL = 'https://landlens-kr.netlify.app';
+  const SITE_URL = /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.host) ? location.origin : 'https://landlens-kr.pages.dev';
+
+  /* ── 발행자(중개사무소) 정보: 리포트 머리글·임베드 띠에 쓴다. 이 브라우저에만 저장 ── */
+  function safeLogo(u) { return /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : ''; }
+  function loadBrand() {
+    let b = {};
+    try { b = JSON.parse(localStorage.getItem('ll-brand') || '{}') || {}; } catch (e) { b = {}; }
+    const e = S.embed || {};
+    return {
+      name: String(e.brand || b.name || '').slice(0, 40),
+      person: String(e.person || b.person || '').slice(0, 30),
+      tel: String(e.tel || b.tel || '').replace(/[^\d\-+() ]/g, '').slice(0, 20),
+      logo: safeLogo(e.logo || b.logo),
+    };
+  }
+  function saveBrand(b) {
+    try { localStorage.setItem('ll-brand', JSON.stringify(b)); } catch (e) { /* noop */ }
+  }
   const DISCLAIMER = '본 서비스의 시세·수익률·개발계획 정보는 공개 자료 기반의 참고용 추정치이며, 실제 경·공매 입찰 및 부동산 거래의 최종 판단과 책임은 이용자 본인에게 있습니다. 등기부등본·매각물건명세서·현장 임장을 반드시 별도로 확인하시기 바랍니다.';
 
   function todayText(d) {
@@ -1646,7 +1674,9 @@
 
     return `<article class="pr-sheet">
       <header class="pr-head">
-        <div class="pr-brand">LandLens<span>0.4</span></div>
+        ${(() => { const B = loadBrand(); return B.name
+          ? `<div class="pr-brand pr-brand-co">${B.logo ? `<img src="${esc(B.logo)}" alt="" referrerpolicy="no-referrer">` : ''}<b>${esc(B.name)}</b><small>${esc([B.person, B.tel].filter(Boolean).join(' · '))}</small><span>with LandLens</span></div>`
+          : '<div class="pr-brand">LandLens<span>0.4</span></div>'; })()}
         <div class="pr-title">
           <h1>투자가치 리포트 <em>B2B 상담용</em></h1>
           <p class="pr-sub">화성·용인 3D 도시계획 · 경·공매 · 시세차익 참고용 분석</p>
@@ -1715,7 +1745,7 @@
       <section class="pr-sec pr-memo">
         <h2>6. 상담 메모</h2>
         <ul class="pr-lines"><li></li><li></li><li></li><li></li><li></li><li></li></ul>
-        <p class="pr-sign-line">상담자 <span></span> · 확인일 <span></span></p>
+        <p class="pr-sign-line">상담자 <span>${esc([loadBrand().name, loadBrand().person].filter(Boolean).join(' '))}</span> · 확인일 <span></span></p>
       </section>
 
       <footer class="pr-foot">
@@ -1878,6 +1908,15 @@
       renderValue();
       drawAnalysisPin();
       resetView();
+      return;
+    }
+    if (act === 'brand-save') {
+      const g = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const logo = g('br-logo');
+      if (logo && !safeLogo(logo)) { status('로고 주소는 https:// 로 시작해야 합니다', 2600); return; }
+      saveBrand({ name: g('br-name'), person: g('br-person'), tel: g('br-tel'), logo });
+      renderValue();
+      status('리포트 발행자 정보를 저장했습니다', 2200);
       return;
     }
     if (act === 'adapter-save') {
@@ -2146,6 +2185,7 @@
       <div class="srcs"><a class="src" href="${esc(p.links && p.links.eum || 'https://www.eum.go.kr/')}" target="_blank" rel="noopener">토지이음에서 확인</a></div>`;
     $('#inspector').hidden = false;
     if (S.api.trade && !(S.trade && S.trade.pnu === p.pnu)) loadTrade(p);
+    notifyParent('parcel', { pnu: p.pnu, address: F.address && F.address.value, center: p.center });
   }
 
   /* ── 주변 실거래가 (국토부, 서버 /api/trade) ── */
@@ -2871,6 +2911,62 @@ way["natural"~"^(wood|water)$"](${a});
     if (q) { $('#q').value = q; doSearch(q); }
   }
 
+  /* ── 임베드 모드: <iframe src=".../?embed=1&pnu=…&brand=…"> ── */
+  function notifyParent(type, data) {
+    if (!S.embed || window.parent === window) return;
+    try { window.parent.postMessage(Object.assign({ source: 'landlens', type: 'landlens:' + type }, data), '*'); } catch (e) { /* noop */ }
+  }
+  function parseEmbed(any) {
+    const p = new URLSearchParams(location.search);
+    if (p.get('embed') !== '1' && !any) return null;
+    return {
+      pnu: /^\d{19}$/.test(p.get('pnu') || '') ? p.get('pnu') : null,
+      lon: p.get('lon') != null && isFinite(+p.get('lon')) ? +p.get('lon') : null,
+      lat: p.get('lat') != null && isFinite(+p.get('lat')) ? +p.get('lat') : null,
+      q: (p.get('q') || '').slice(0, 80),
+      brand: (p.get('brand') || '').slice(0, 40), person: (p.get('person') || '').slice(0, 30),
+      tel: (p.get('tel') || '').slice(0, 20), logo: p.get('logo') || '',
+      search: p.get('search') !== '0',
+      tab: ['plans', 'value', 'sources'].includes(p.get('tab')) ? p.get('tab') : null,
+      theme: ['day', 'night'].includes(p.get('theme')) ? p.get('theme') : null,
+    };
+  }
+  function applyEmbedChrome() {
+    const E = S.embed;
+    document.getElementById('app').classList.add('embed');
+    if (!E.search) document.getElementById('app').classList.add('embed-nosearch');
+    const B = loadBrand();
+    const full = new URL(location.origin + location.pathname); // 크게 보기: 위치만 넘긴다
+    ['pnu', 'lon', 'lat', 'q'].forEach((k) => { const v = new URLSearchParams(location.search).get(k); if (v) full.searchParams.set(k, v); });
+    const bar = document.createElement('div');
+    bar.className = 'embed-bar';
+    bar.innerHTML = `${B.logo ? `<img src="${esc(B.logo)}" alt="" referrerpolicy="no-referrer">` : ''}
+      <span class="eb-name">${B.name ? esc(B.name) : '랜드렌즈'}${B.tel ? ` <a href="tel:${esc(B.tel)}">${esc(B.tel)}</a>` : ''}</span>
+      <a class="eb-full" href="${esc(full.toString())}" target="_blank" rel="noopener">LandLens에서 크게 보기 ↗</a>`;
+    const brand = document.querySelector('#panel .brand');
+    brand.parentNode.insertBefore(bar, brand);
+  }
+  async function startEmbed() {
+    const E = S.embed || parseEmbed(true); // 일반 화면의 ?pnu= · ?lon=&lat= 링크도 같은 경로
+    if (E.theme) applyTheme(E.theme, true);
+    await detectApi();
+    try {
+      if (E.pnu || (E.lon != null && E.lat != null)) {
+        const p = await fetchParcel(E.pnu ? { pnu: E.pnu } : { lon: E.lon, lat: E.lat });
+        const addr = (p.facts && p.facts.address && p.facts.address.value) || ('필지 ' + p.pnu);
+        $('#q').value = addr;
+        await runSearch({ official: true, pnu: p.pnu, lon: p.center[0], lat: p.center[1], name: addr, display: addr }, addr);
+      } else if (E.q) {
+        $('#q').value = E.q;
+        await doSearch(E.q);
+      }
+    } catch (e) {
+      status('임베드: 위치를 불러오지 못했습니다 · ' + e.message, 5000);
+    }
+    if (E.tab) setTab(E.tab);
+    notifyParent('ready', { pnu: S.parcel && S.parcel.pnu });
+  }
+
   function setDemo(on) {
     S.demo = !!on;
     try { localStorage.setItem('ll-demo', on ? '1' : '0'); } catch (e) { /* noop */ }
@@ -2895,13 +2991,18 @@ way["natural"~"^(wood|water)$"](${a});
       const tu = e.target.closest('[data-trade-use]');
       if (tu) useTrade(tu.dataset.tradeUse);
     });
+    S.embed = parseEmbed();
+    if (S.embed) applyEmbedChrome();
     if (S.demo) primeValue();
     loadZone('hs');
     detectApi();
     applyTheme(S.theme, true); // 기본 화면은 밤(다크 네이비) — 버튼·라벨 상태를 맞춘다
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
-    if (h.get('z') && L.zones[h.get('z')]) loadZone(h.get('z'));
-    else if (h.get('q')) { $('#q').value = h.get('q'); doSearch(h.get('q')); }
+    const qs = new URLSearchParams(location.search);
+    if (S.embed) startEmbed();
+    else if (h.get('z') && L.zones[h.get('z')]) loadZone(h.get('z'));
+    else if (h.get('q') || qs.get('q')) { const q0 = h.get('q') || qs.get('q'); $('#q').value = q0; doSearch(q0); }
+    else if (/^\d{19}$/.test(qs.get('pnu') || '') || (qs.get('lon') && qs.get('lat'))) startEmbed();
     window.__landlens = {
       S, L, camera, controls, scene, loadZone, flyTo, applyTheme, setXray, setTab, doSearch,
       valueSite, valueNumbers, valueSignals, planCatalyst, analyzeAuction, renderValue,

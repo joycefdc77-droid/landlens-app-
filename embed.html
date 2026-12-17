@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>랜드렌즈 임베드 코드 만들기 · 중개사무소·부동산 플랫폼용</title>
+<meta name="description" content="내 홈페이지·매물 페이지에 랜드렌즈 3D 필지 지도(필지 경계·공시지가·용도지역·주변 실거래가)를 넣는 코드를 만듭니다.">
+<style>
+  :root{--ink:#0f172a;--ink3:#64748b;--line:#e2e8f0;--accent:#0ea5e9;--bg:#f8fafc}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:28px 20px 8px;max-width:1120px;margin:0 auto}
+  h1{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--ink3);font-size:14px}
+  main{max-width:1120px;margin:0 auto;padding:16px 20px 40px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px}
+  @media (max-width:860px){main{grid-template-columns:1fr}}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+  label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px}
+  label small{font-weight:400;color:var(--ink3)}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13.5px;background:#fff}
+  textarea{height:118px;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  button{margin-top:10px;padding:10px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;font:inherit;cursor:pointer}
+  button.ghost{background:#e0f2fe;color:#0369a1}
+  .preview{height:560px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0b1424}
+  .preview iframe{width:100%;height:100%;border:0}
+  .note{font-size:12px;color:var(--ink3);line-height:1.6}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:12px}
+  .ok{color:#059669;font-size:12px;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>랜드렌즈 임베드 코드 만들기</h1>
+  <p>매물 페이지·블로그·홈페이지에 <b>3D 필지 지도 + 필지 경계 · 공시지가 · 용도지역 · 주변 실거래가</b>를 넣습니다. 무료 시범 기간에는 비용이 없습니다.</p>
+</header>
+<main>
+  <section class="box">
+    <label>위치 <small>주소·지번, 또는 PNU 19자리</small></label>
+    <input id="loc" value="용인시 처인구 중부대로 1199">
+    <label>사무소명 <small>지도 위 띠와 리포트 머리글에 표시</small></label>
+    <input id="brand" maxlength="40" placeholder="예: 동탄역 OO공인중개사">
+    <div class="row">
+      <div><label>담당자</label><input id="person" maxlength="30"></div>
+      <div><label>전화</label><input id="tel" maxlength="20" inputmode="tel"></div>
+    </div>
+    <label>로고 이미지 주소 <small>https:// 로 시작, 선택</small></label>
+    <input id="logo" placeholder="https://…/logo.png">
+    <div class="row">
+      <div><label>테마</label><select id="theme"><option value="night">밤(기본)</option><option value="day">낮</option></select></div>
+      <div><label>첫 화면 탭</label><select id="tab"><option value="">계획</option><option value="value">투자가치</option><option value="sources">근거·한계</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>검색창</label><select id="search"><option value="1">보이기</option><option value="0">숨기기</option></select></div>
+      <div><label>높이(px)</label><input id="h" type="number" value="560" min="360" max="1200"></div>
+    </div>
+    <button id="go">미리보기 · 코드 만들기</button>
+    <label style="margin-top:16px">붙여 넣을 코드 <span class="ok" id="copied"></span></label>
+    <textarea id="code" readonly></textarea>
+    <button class="ghost" id="copy">코드 복사</button>
+    <p class="note" style="margin-top:14px">
+      · 필지가 선택되면 부모 페이지로 <code>postMessage</code>({type:'landlens:parcel', pnu, address}) 를 보냅니다.<br>
+      · 값마다 <b>공식 확인 / 추정 / 미확인</b> 표시와 출처가 붙습니다. 투자 권유가 아닌 참고 정보입니다.<br>
+      · 지도 © OpenStreetMap 기여자(ODbL) · 공공데이터: 국토교통부(브이월드·실거래가).
+    </p>
+  </section>
+  <section class="preview"><iframe id="pv" title="랜드렌즈 미리보기" loading="lazy" allow="clipboard-write"></iframe></section>
+</main>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const base = location.origin + '/';
+  function build() {
+    const u = new URL(base);
+    u.searchParams.set('embed', '1');
+    const loc = $('loc').value.trim();
+    if (/^\d{19}$/.test(loc)) u.searchParams.set('pnu', loc); else if (loc) u.searchParams.set('q', loc);
+    [['brand'], ['person'], ['tel'], ['theme'], ['tab']].forEach(([k]) => { const v = $(k).value.trim(); if (v && !(k === 'theme' && v === 'night')) u.searchParams.set(k, v); });
+    const logo = $('logo').value.trim(); if (/^https:\/\//i.test(logo)) u.searchParams.set('logo', logo);
+    if ($('search').value === '0') u.searchParams.set('search', '0');
+    const h = Math.min(Math.max(parseInt($('h').value, 10) || 560, 360), 1200);
+    $('pv').src = u.toString();
+    $('pv').parentNode.style.height = h + 'px';
+    $('code').value = `<iframe src="${u.toString().replace(/&/g, '&amp;')}" width="100%" height="${h}" style="border:0;border-radius:12px" loading="lazy" title="랜드렌즈 3D 필지 지도" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  }
+  $('go').onclick = build;
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copied').textContent = '복사했습니다'; } catch (e) { $('code').select(); document.execCommand('copy'); $('copied').textContent = '복사했습니다'; } setTimeout(() => { $('copied').textContent = ''; }, 2000); };
+  build();
+})();
+</script>
+</body>
+</html>

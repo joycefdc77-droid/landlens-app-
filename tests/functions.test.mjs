@@ -30,7 +30,7 @@ globalThis.fetch = async (url) => {
   return new Response('not mocked', { status: 500 });
 };
 const ctx = (path, env = { VWORLD_KEY: 'v'.repeat(36), JUSO_KEY: 'j'.repeat(40) }) => ({
-  request: new Request('https://landlens.pages.dev' + path), env, waitUntil() {},
+  request: new Request('https://landlens.pages.dev' + path, { headers: { Referer: 'https://landlens.pages.dev/' } }), env, waitUntil() {},
 });
 const body = async (r) => JSON.parse(await r.text());
 
@@ -92,12 +92,49 @@ test('trade: XML 파싱·해제거래 제외·㎡당 중앙값·키 미노출', 
     </items><totalCount>2</totalCount></body></response>`;
   assert.equal(parseItems(xml).items.length, 2);
   globalThis.fetch = async (u) => { assert.match(String(u), /serviceKey=/); return new Response(xml, { status: 200 }); };
-  const res = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=apt&lawd=41597&ym=202611&months=1'), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
+  const res = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=apt&lawd=41597&ym=202611&months=1', { headers: { Referer: 'https://x.dev/' } }), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
   const j = await res.json();
   assert.equal(j.ok, true); assert.equal(j.count, 1); assert.equal(j.items[0].priceWon, 850000000);
   assert.equal(j.summary.medianPerM2, Math.round(850000000 / 84.9));
   assert.ok(!JSON.stringify(j).includes('SECRET-DATA-KEY'));
   globalThis.fetch = async () => new Response('<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>', { status: 200 });
-  const bad = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=land&lawd=41597&ym=202610&months=1'), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
+  const bad = await onRequestGet({ request: new Request('https://x.dev/api/trade?kind=land&lawd=41597&ym=202610&months=1', { headers: { Referer: 'https://x.dev/' } }), env: { DATA_GO_KR_KEY: 'SECRET-DATA-KEY-123456' }, waitUntil() {} });
   assert.equal(bad.status, 502); const bj = await bad.json(); assert.match(bj.error.message, /NOT_REGISTERED/); assert.ok(!JSON.stringify(bj).includes('SECRET'));
+});
+
+test('접근 제한: 외부 사이트는 403, 파트너 키는 통과, 키 비교는 정확히', async () => {
+  const { onRequestGet } = await import('../functions/api/trade.js');
+  const { partnerOf } = await import('../functions/_lib/auth.js');
+  const env = { DATA_GO_KR_KEY: 'k'.repeat(20), PARTNER_KEYS: 'acme:ABCDEFGHIJKLMNOPQRSTUVWX12,b:short' };
+  const ext = await onRequestGet({ request: new Request('https://x.dev/api/trade?lawd=41597', { headers: { Referer: 'https://evil.example/' } }), env, waitUntil() {} });
+  assert.equal(ext.status, 403);
+  assert.equal(partnerOf(new Request('https://x.dev/a', { headers: { 'X-LandLens-Key': 'ABCDEFGHIJKLMNOPQRSTUVWX12' } }), env).partner, 'acme');
+  assert.equal(partnerOf(new Request('https://x.dev/a', { headers: { 'X-LandLens-Key': 'ABCDEFGHIJKLMNOPQRSTUVWX13' } }), env).partner, null);
+  assert.equal(partnerOf(new Request('https://x.dev/a?key=short'), env).partner, null);
+  assert.equal(partnerOf(new Request('https://x.dev/a'), {}).configured, false);
+});
+
+test('v1 미들웨어·plans: 키 없으면 401, 미설정 503, 계획 거점 상태', async () => {
+  const { onRequest } = await import('../functions/api/v1/_middleware.js');
+  const { onRequestGet: plans } = await import('../functions/api/v1/plans.js');
+  const next = async () => new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } });
+  const r503 = await onRequest({ request: new Request('https://x.dev/api/v1/plans'), env: {}, next, data: {} });
+  assert.equal(r503.status, 503);
+  const env = { PARTNER_KEYS: 'acme:ABCDEFGHIJKLMNOPQRSTUVWX12' };
+  const r401 = await onRequest({ request: new Request('https://x.dev/api/v1/plans'), env, next, data: {} });
+  assert.equal(r401.status, 401);
+  const ok = await onRequest({ request: new Request('https://x.dev/api/v1/plans', { headers: { 'X-LandLens-Key': 'ABCDEFGHIJKLMNOPQRSTUVWX12' } }), env, next, data: {} });
+  assert.equal(ok.status, 200); assert.equal(ok.headers.get('X-LandLens-Partner'), 'acme');
+  const doc = await onRequest({ request: new Request('https://x.dev/api/v1'), env: {}, next, data: {} });
+  assert.equal(doc.status, 200);
+  const fs = await import('node:fs');
+  const files = { '/data/axes.json': fs.readFileSync(new URL('../data/axes.json', import.meta.url), 'utf8'), '/data/evidence.json': fs.readFileSync(new URL('../data/evidence.json', import.meta.url), 'utf8') };
+  const ASSETS = { fetch: async (u) => new Response(files[new URL(u).pathname], { status: files[new URL(u).pathname] ? 200 : 404 }) };
+  const res = await plans({ request: new Request('https://x.dev/api/v1/plans?lon=127.0955&lat=37.1999&radius=5'), env: { ASSETS } });
+  const j = await res.json();
+  assert.equal(j.ok, true); assert.ok(j.count >= 1);
+  assert.ok(['official', 'estimated', 'unknown'].includes(j.nodes[0].evidence.status));
+  assert.equal(j.nodes[0].location.status, 'estimated');
+  const bad = await plans({ request: new Request('https://x.dev/api/v1/plans?lon=0&lat=0'), env: { ASSETS } });
+  assert.equal(bad.status, 400);
 });
