@@ -28,7 +28,8 @@ export async function cachedFetch(ctx, url, ttl, init) {
   const tm = setTimeout(() => ac.abort(), 15000);
   let res;
   try {
-    res = await fetch(url, { ...(init || {}), signal: ac.signal, headers: { Accept: 'application/json', ...((init && init.headers) || {}) } });
+    const { cacheIf, ...fi } = init || {};
+    res = await fetch(url, { ...fi, signal: ac.signal, headers: { Accept: 'application/json', ...(fi.headers || {}) } });
   } catch (e) {
     throw new Error('외부 API 응답 없음 (' + (e.name === 'AbortError' ? '시간 초과' : e.message) + ')');
   } finally { clearTimeout(tm); }
@@ -36,7 +37,8 @@ export async function cachedFetch(ctx, url, ttl, init) {
   if (!res.ok) throw new Error(`외부 API HTTP ${res.status}`);
   let data;
   try { data = JSON.parse(text); } catch (e) { throw new Error('외부 API가 JSON이 아닌 응답을 보냈습니다: ' + text.slice(0, 120)); }
-  if (cache && ttl) {
+  const okToCache = !(init && typeof init.cacheIf === 'function') || init.cacheIf(data);
+  if (cache && ttl && okToCache) {
     const put = new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` } });
     ctx.waitUntil(cache.put(cacheKey, put));
   }

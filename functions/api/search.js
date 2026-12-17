@@ -12,7 +12,9 @@ async function viaJuso(ctx, q) {
   const key = (ctx.env.JUSO_KEY || '').trim();
   if (!key) return { items: [], note: 'JUSO_KEY 없음' };
   const u = `${JUSO}?confmKey=${encodeURIComponent(key)}&currentPage=1&countPerPage=10&resultType=json&keyword=${encodeURIComponent(q)}`;
-  const { data } = await cachedFetch(ctx, u, 86400);
+  const site = ctx.env.JUSO_DOMAIN || new URL(ctx.request.url).origin;
+  // 운영키는 등록한 서비스 URL에서 온 요청만 받는다 → Referer 로 사이트 주소를 알린다. 오류 응답은 캐시하지 않는다
+  const { data } = await cachedFetch(ctx, u, 86400, { headers: { Referer: site + '/', Origin: site }, cacheIf: (d) => !(d && d.results && d.results.common && d.results.common.errorCode && d.results.common.errorCode !== '0') });
   const c = data && data.results && data.results.common;
   if (c && c.errorCode && c.errorCode !== '0') return { items: [], note: '도로명주소 API: ' + (c.errorMessage || c.errorCode) };
   const list = (data && data.results && data.results.juso) || [];
