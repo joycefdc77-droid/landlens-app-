@@ -2311,14 +2311,41 @@
     return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((v) => v.toFixed(6)).join(',');
   }
 
+  /* 받은 지도를 이 브라우저에 보관(7일): 같은 곳을 다시 열 때 서버가 혼잡해도 바로 뜬다 */
+  const MAP_CACHE = 'll-osm-v1', MAP_TTL = 7 * 86400000, MAP_MAX = 12;
+  const mapKey = (id) => location.origin + '/__osm-cache/' + encodeURIComponent(id);
+  const originTag = (hit) => (hit ? `(이 기기 저장본 ${new Date(hit.at).toLocaleDateString('sv-SE')})` : '(실시간 원본)');
+  async function mapCacheGet(id) {
+    try {
+      const c = await caches.open(MAP_CACHE), res = await c.match(mapKey(id));
+      if (!res) return null;
+      const at = Number(res.headers.get('X-At'));
+      if (!(Date.now() - at < MAP_TTL)) return null; // 오래된 저장본은 새로 받은 것으로 덮어쓴다
+      return { text: await res.text(), at };
+    } catch (e) { return null; } // 저장소가 막힌 브라우저에서는 늘 새로 받는다
+  }
+  async function mapCachePut(id, text) {
+    try {
+      const c = await caches.open(MAP_CACHE);
+      await c.put(mapKey(id), new Response(text, { headers: { 'X-At': String(Date.now()) } }));
+      const ks = await c.keys();
+      for (const k of ks.slice(0, Math.max(0, ks.length - MAP_MAX))) await c.delete(k);
+    } catch (e) { /* noop */ }
+  }
+
   async function fetchOsmApi(lat, lon, radius) {
     const url = 'https://api.openstreetmap.org/api/0.6/map?bbox=' + bboxOf(lat, lon, radius);
-    const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(75000) : undefined });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
-    if (text.indexOf('<osm') < 0) throw new Error('OSM XML 형식이 아닙니다');
+    const hit = await mapCacheGet(url);
+    let text = hit && hit.text;
+    if (!text) {
+      const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      text = await res.text();
+      if (text.indexOf('<osm') < 0) throw new Error('OSM XML 형식이 아닙니다');
+    }
     const parsed = parseOsmXml(text, lat, lon, radius);
-    return { parsed, origin: 'OpenStreetMap API 0.6 (실시간 원본)', url };
+    if (!hit) mapCachePut(url, text);
+    return { parsed, origin: 'OpenStreetMap API 0.6 ' + originTag(hit), url, at: hit && hit.at };
   }
 
   function parseOsmXml(text, lat0, lon0, radius) {
@@ -2410,47 +2437,49 @@
   }
 
   async function fetchLive(lat, lon, radius) {
-    const errs = [];
     const tryOverpass = async () => {
-      const js = await overpass(overpassQuery(lat, lon, radius));
-      return { parsed: finishParsed(parseOverpass(js, radius), radius), origin: 'Overpass API (실시간)', url: 'https://overpass-api.de/' };
+      const o = await overpass(overpassQuery(lat, lon, radius));
+      return { parsed: finishParsed(parseOverpass(o.js, radius), radius), radius, origin: 'Overpass API ' + originTag(o.hit), url: 'https://overpass-api.de/', at: o.hit && o.hit.at };
     };
-    const tryOsm = async () => fetchOsmApi(lat, lon, radius);
-    const chain = radius <= 1500 ? [tryOsm, tryOverpass] : [tryOverpass];
-    for (const fn of chain) {
-      try { return await fn(); } catch (e) { errs.push(e.message); }
-      const sub = document.getElementById('loading-sub');
-      if (sub) sub.textContent = '다른 지도 서버로 다시 시도하는 중 · ' + (errs[0] || '');
+    const tryOsm = async (m) => Object.assign(await fetchOsmApi(lat, lon, m), { radius: m });
+    // 3 km 는 공개 Overpass 만 줄 수 있어 자주 막힌다 → 실패하면 1 km 지도로 대신 연다
+    const chain = radius <= 1500 ? [() => tryOsm(radius), tryOverpass] : [tryOverpass, () => tryOsm(1000)];
+    const sub = document.getElementById('loading-sub');
+    for (let i = 0; i < chain.length; i++) {
+      try { return await chain[i](); } catch (e) { console.warn('[map]', e.message); }
+      if (sub && i < chain.length - 1) sub.textContent = radius > 1500 ? '3 km 지도 서버가 혼잡해 1 km 지도로 여는 중' : '다른 지도 서버로 다시 시도하는 중';
     }
-    if (radius > 1500) errs.push('반경 3 km는 Overpass 서버가 혼잡하면 실패할 수 있습니다');
-    throw new Error(errs.join(' / '));
+    throw new Error('무료 지도 서버가 혼잡합니다. 잠시 뒤 다시 검색해 주세요');
   }
 
+  /* 공개 서버 두 곳에 함께 묻고 먼저 온 정상 응답을 쓴다. 고장 난 서버는 HTTP 200 으로 오류 페이지(HTML)를 주기도 한다 */
   async function overpass(query) {
-    let last = '';
-    for (const url of OVP) {
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 70000);
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          body: 'data=' + encodeURIComponent(query),
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          signal: ac.signal,
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const js = await res.json();
-        if (js.elements && js.elements.length) return js;
-        if (js.remark && /error|timed out|memory/i.test(js.remark)) throw new Error(js.remark.slice(0, 80));
-        if (js.elements) return js;
-        throw new Error('빈 응답');
-      } catch (e) {
-        last = url.split('/')[2] + ': ' + (e.name === 'AbortError' ? '응답 시간 초과' : e.message);
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-    throw new Error('Overpass 서버가 응답하지 않습니다 (' + last + ')');
+    const hit = await mapCacheGet(query);
+    if (hit) return { js: JSON.parse(hit.text), hit };
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 45000);
+    const ask = async (url) => {
+      const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), signal: ac.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      if (text.trimStart()[0] !== '{') throw new Error('서버 오류 페이지');
+      const js = JSON.parse(text);
+      if (js.remark && /error|timed out|memory/i.test(js.remark)) throw new Error(js.remark.slice(0, 80));
+      if (!js.elements || !js.elements.length) throw new Error('빈 응답');
+      return { js, text };
+    };
+    try {
+      const got = await new Promise((ok, no) => {
+        let left = OVP.length;
+        const errs = [];
+        OVP.forEach((u) => ask(u).then(ok, (e) => {
+          errs.push(u.split('/')[2] + ': ' + (e.name === 'AbortError' ? '응답 시간 초과' : e.message));
+          if (!--left) no(new Error(errs.join(' / ')));
+        }));
+      });
+      mapCachePut(query, got.text);
+      return { js: got.js, hit: null };
+    } finally { clearTimeout(timer); ac.abort(); }
   }
 
   function overpassQuery(lat, lon, r) {
@@ -2586,24 +2615,38 @@ way["natural"~"^(wood|water)$"](${a});
     await runSearch(c, q);
   }
 
+  function setRadius(m) {
+    S.radius = m;
+    $$('.seg-btn[data-radius]').forEach((x) => x.classList.toggle('on', Number(x.dataset.radius) === m));
+  }
   async function runSearch(cand, query) {
     if (S.busy) return;
     S.busy = true;
     $('#search-btn').disabled = true;
     loading(true, '주변 지도를 만드는 중', `${cand.name || cand.display.split(',')[0]} · 반경 ${(S.radius / 1000).toFixed(0)} km · OpenStreetMap 실시간 조회`);
     note('');
+    // 취소했거나 실패하면 지금 떠 있는 지도·필지·반경을 그대로 둔다
+    const run = S.run = (S.run || 0) + 1;
+    const wanted = S.radius, prevParcel = S.parcel;
+    S.undoSearch = () => { S.parcel = prevParcel; if (S.mapRadius) setRadius(S.mapRadius); };
     S.parcel = null;
+    let parcel = null;
     try {
       if (cand.official && S.api.parcel && (cand.pnu || cand.lon != null)) {
         try {
-          S.parcel = await fetchParcel(cand.pnu ? { pnu: cand.pnu } : { lon: cand.lon, lat: cand.lat });
-          if (S.parcel.center) { cand.lon = S.parcel.center[0]; cand.lat = S.parcel.center[1]; }
-        } catch (e) { note('<b>필지 정보</b> · ' + esc(e.message), true); }
+          parcel = await fetchParcel(cand.pnu ? { pnu: cand.pnu } : { lon: cand.lon, lat: cand.lat });
+          if (parcel.center) { cand.lon = parcel.center[0]; cand.lat = parcel.center[1]; }
+        } catch (e) { if (run === S.run) note('<b>필지 정보</b> · ' + esc(e.message), true); }
       }
       if (cand.lon == null) throw new Error('이 주소의 좌표를 찾지 못했습니다(필지 조회 실패)');
-      const live = await fetchLive(cand.lat, cand.lon, S.radius);
+      if (run !== S.run) return;
+      const live = await fetchLive(cand.lat, cand.lon, wanted);
+      if (run !== S.run) return;
       const parsed = live.parsed;
       if (!parsed.buildings.length && !parsed.roads.length) throw new Error('이 지점 주변에서 OSM 건물·도로를 찾지 못했습니다');
+      S.parcel = parcel;
+      S.mapRadius = live.radius;
+      setRadius(live.radius);
 
       const label = (cand.name || query) + (cand.display ? ' · ' + cand.display : '');
       const center = [cand.lon, cand.lat];
@@ -2628,8 +2671,8 @@ way["natural"~"^(wood|water)$"](${a});
         ],
         counts: { buildings: parsed.buildings.length, roads: parsed.roads.length, rails: parsed.rails.length, stations: parsed.stations.length, areas: parsed.areas.length, heightTagged: parsed.buildings.filter((b) => b.height || b.levels).length },
         buildings: parsed.buildings, roads: parsed.roads, rails: parsed.rails, stations: parsed.stations, areas: parsed.areas,
-        fetched: new Date().toISOString().slice(0, 10),
-        source: live.url + ' · 실시간 조회 ' + new Date().toISOString(),
+        fetched: new Date(live.at || Date.now()).toISOString().slice(0, 10),
+        source: live.url + ' · 조회 ' + new Date(live.at || Date.now()).toISOString(),
         extent: (() => {
           const pts = parsed.buildings.flatMap((b) => b.ring);
           if (!pts.length) return null;
@@ -2641,6 +2684,7 @@ way["natural"~"^(wood|water)$"](${a});
         label: label, short: cand.name || query,
         note: S.parcel ? '연속지적도 필지 · PNU ' + S.parcel.pnu : (cand.official ? '브이월드 검색 좌표' : 'Nominatim 지오코딩 결과 · 필지 경계 아님'),
       };
+      S.cand = cand; // 반경을 바꿔도 같은 필지를 유지
       S.value.site = null; // 검색하면 투자가치 분석도 그 지점을 따라간다
       applyZone(zone, { keepTarget: true });
       S.zoneKey = null;
@@ -2654,13 +2698,18 @@ way["natural"~"^(wood|water)$"](${a});
       } else if (!/화성시|용인시/.test(cand.display)) {
         note(`<b>범위 안내</b> · 검색 결과가 화성시·용인시 밖입니다. 지도는 그대로 표시하지만, 계획·경공매 목록은 화성·용인 자료입니다.`, false);
       }
+      if (live.radius < wanted) note('<b>1 km 지도로 열었습니다.</b> 3 km 지도를 주는 무료 서버가 지금 혼잡합니다. 잠시 뒤 <b>반경 3km</b>를 다시 눌러 주세요.');
     } catch (e) {
+      if (run !== S.run) return;
+      S.undoSearch();
       note(`<b>지도를 만들지 못했습니다.</b> ${esc(e.message)} · 저장된 프리셋 ${Object.keys(L.zones).length}구역은 그대로 열립니다.`, true);
       status('주변 지도 조회 실패');
     } finally {
-      S.busy = false;
-      $('#search-btn').disabled = false;
-      loading(false);
+      if (run === S.run) {
+        S.busy = false;
+        $('#search-btn').disabled = false;
+        loading(false);
+      }
     }
   }
 
@@ -2712,10 +2761,11 @@ way["natural"~"^(wood|water)$"](${a});
       const b = e.target.closest('.cand');
       if (b) selectCandidate(Number(b.dataset.idx), true);
     });
-    $$('.seg-btn').forEach((b) => b.addEventListener('click', () => {
-      S.radius = Number(b.dataset.radius);
-      $$('.seg-btn').forEach((x) => x.classList.toggle('on', x === b));
-      if (S.target) runSearch({ lat: S.target.lat, lon: S.target.lon, name: S.target.short, display: S.target.label }, $('#q').value.trim() || S.target.short);
+    $$('.seg-btn[data-radius]').forEach((b) => b.addEventListener('click', () => {
+      if (S.busy) return;
+      setRadius(Number(b.dataset.radius));
+      if (S.target && S.cand && S.cand.lat === S.target.lat && S.cand.lon === S.target.lon) runSearch(S.cand, $('#q').value.trim() || S.target.short);
+      else if (S.target) runSearch({ lat: S.target.lat, lon: S.target.lon, name: S.target.short, display: S.target.label }, $('#q').value.trim() || S.target.short);
       else status(`검색 반경 ${S.radius / 1000} km 로 설정했습니다`);
     }));
 
@@ -2858,6 +2908,7 @@ way["natural"~"^(wood|water)$"](${a});
     $('#loading-cancel').addEventListener('click', () => {
       loading(false);
       if (searchAbort) searchAbort.abort();
+      if (S.busy && S.undoSearch) { S.run++; S.undoSearch(); }
       S.busy = false;
       $('#search-btn').disabled = false;
     });
