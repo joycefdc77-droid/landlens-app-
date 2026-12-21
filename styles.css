@@ -378,6 +378,9 @@ ul.tight li::marker{color:var(--ink3)}
 }
 @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .insp-close{position:absolute;right:8px;top:6px;border:0;background:transparent;font-size:18px;line-height:1;color:var(--ink3);cursor:pointer;padding:5px}
+/* 카드가 길어져도 주소·닫기 버튼이 화면 밖으로 나가지 않게 본문만 스크롤 */
+#insp-body{--insp-off:64px;max-height:calc(100vh - var(--insp-off) - 48px);max-height:calc(100dvh - var(--insp-off) - 48px);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .inspector h3{margin:0 20px 3px 0;font-size:14.5px;font-weight:800}
 .inspector .sub{font-size:11.5px;color:var(--ink3);margin:0}
 .inspector .kv{grid-template-columns:72px minmax(0,1fr);font-size:12px}
@@ -538,8 +541,10 @@ ul.tight li::marker{color:var(--ink3)}
   .credit{right:10px;bottom:10px;left:auto;max-width:calc(100% - 20px);font-size:9.5px;padding:4px 8px}
   .map-status{left:12px;top:12px;max-width:calc(100% - 70px);font-size:11.5px}
   .inspector{left:12px;right:12px;bottom:calc(46vh + 12px);width:auto}
+  #insp-body{--insp-off:calc(46vh + 12px)}
   .panel.collapsed ~ .inspector{bottom:120px}
-  .panel.expanded ~ .inspector{bottom:calc(88vh + 12px)}
+  .panel.collapsed ~ .inspector #insp-body{--insp-off:120px}
+  .panel.expanded ~ .inspector{display:none}
 }
 @media (max-width:430px){
   .brand h1{font-size:18px}

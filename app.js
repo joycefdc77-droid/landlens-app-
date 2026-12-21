@@ -921,6 +921,7 @@
       <div class="warn">공식 확인 값이 아닙니다. 높이·층수는 커뮤니티(OSM) 자료 또는 LandLens 추정이며, 규제·경계·가치 판단의 근거로 쓰지 마세요. 공식 값은 건축물대장(세움터)에서 확인하세요.</div>
       <div class="srcs"><a class="src" href="${osmUrl}" target="_blank" rel="noopener">OSM에서 보기</a></div>`;
     $('#inspector').hidden = false;
+    $('#insp-body').scrollTop = 0;
   }
   function hideInspector() { $('#inspector').hidden = true; }
 
@@ -2184,6 +2185,7 @@
       <div class="warn">${esc(p.disclaimer || '')}</div>
       <div class="srcs"><a class="src" href="${esc(p.links && p.links.eum || 'https://www.eum.go.kr/')}" target="_blank" rel="noopener">토지이음에서 확인</a></div>`;
     $('#inspector').hidden = false;
+    $('#insp-body').scrollTop = 0;
     if (S.api.trade && !(S.trade && S.trade.pnu === p.pnu)) loadTrade(p);
     notifyParent('parcel', { pnu: p.pnu, address: F.address && F.address.value, center: p.center });
   }
