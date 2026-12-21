@@ -2155,6 +2155,34 @@
     const v = f.value == null || f.value === '' ? '<span class="fact-src" style="display:inline">자료 없음</span>' : (fmt ? fmt(f.value) : esc(f.value));
     return `<dt>${label}</dt><dd>${v} ${window.LandLensHeight.badge(f)}<span class="fact-src">${esc(f.source || '')}${f.asOf ? ' · ' + esc(f.asOf) : ''}</span></dd>`;
   }
+  /* 보고 있는 필지 링크 보내기: 휴대폰은 공유 창(카톡·문자), PC·막힌 곳은 링크 복사 */
+  const canShare = () => !!navigator.share && window.matchMedia('(pointer:coarse)').matches;
+  function parcelLink(p) {
+    const u = new URL(SITE_URL + '/');
+    if (S.embed) { // 사무소 이름이 들어간 화면은 그 이름 그대로 보낸다
+      const cur = new URLSearchParams(location.search);
+      ['embed', 'brand', 'person', 'tel', 'logo', 'theme', 'search', 'tab'].forEach((k) => { if (cur.get(k)) u.searchParams.set(k, cur.get(k)); });
+    }
+    u.searchParams.set('pnu', p.pnu);
+    return u.toString();
+  }
+  async function shareParcel(btn) {
+    const p = S.parcel;
+    if (!p) return;
+    const addr = (p.facts && p.facts.address && p.facts.address.value) || '선택한 필지';
+    const text = addr + ' 3D 지도', url = parcelLink(p);
+    if (canShare()) {
+      try { await navigator.share({ title: '랜드렌즈', text, url }); return; } catch (e) {
+        if (e.name === 'AbortError') return; // 사용자가 공유 창을 닫음
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text + '\n' + url);
+      const old = btn.textContent;
+      btn.textContent = '복사했습니다 · 대화창에 붙여 넣으세요';
+      setTimeout(() => { btn.textContent = old; }, 2600);
+    } catch (e) { window.prompt('아래 링크를 길게 눌러 복사하세요', url); }
+  }
   function showParcelCard() {
     const p = S.parcel;
     if (!p) return;
@@ -2167,6 +2195,7 @@
     $('#insp-body').innerHTML = `
       <h3>${esc((F.address && F.address.value) || '필지')}</h3>
       <p class="sub">PNU ${esc(p.pnu)}</p>
+      <button type="button" class="btn mini share-btn" data-share>${canShare() ? '카톡·문자로 보내기' : '이 땅 링크 복사'}</button>
       <dl class="kv">
         ${factRow('지목', F.landCategory)}
         ${factRow('면적', F.areaM2, m2)}
@@ -3050,6 +3079,8 @@ way["natural"~"^(wood|water)$"](${a});
     $('#inspector').addEventListener('click', (e) => {
       const tu = e.target.closest('[data-trade-use]');
       if (tu) useTrade(tu.dataset.tradeUse);
+      const sh = e.target.closest('[data-share]');
+      if (sh) shareParcel(sh);
     });
     S.embed = parseEmbed();
     if (S.embed) applyEmbedChrome();

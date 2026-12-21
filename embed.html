@@ -81,7 +81,7 @@
     const h = Math.min(Math.max(parseInt($('h').value, 10) || 560, 360), 1200);
     $('pv').src = u.toString();
     $('pv').parentNode.style.height = h + 'px';
-    $('code').value = `<iframe src="${u.toString().replace(/&/g, '&amp;')}" width="100%" height="${h}" style="border:0;border-radius:12px" loading="lazy" title="랜드렌즈 3D 필지 지도" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    $('code').value = `<iframe src="${u.toString().replace(/&/g, '&amp;')}" width="100%" height="${h}" style="border:0;border-radius:12px" loading="lazy" title="랜드렌즈 3D 필지 지도" allow="web-share; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   }
   $('go').onclick = build;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copied').textContent = '복사했습니다'; } catch (e) { $('code').select(); document.execCommand('copy'); $('copied').textContent = '복사했습니다'; } setTimeout(() => { $('copied').textContent = ''; }, 2000); };
