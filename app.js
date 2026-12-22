@@ -2116,7 +2116,8 @@
     if (!S.parcel || !S.proj) return;
     const P = S.proj, g = new THREE.Group();
     g.userData.pin = 'parcel';
-    const col = 0xffd166, colN = PAL[S.theme].outline;
+    const ph = S.photo; // 사진 저장 중: 굵은 경계·진한 색
+    const col = ph ? ph.parcel : 0xffd166, colN = PAL[S.theme].outline;
     // 주변 필지: 선분 묶음 하나로
     const seg = [];
     (S.parcel.neighbors || []).forEach((n) => (n.rings || []).forEach((r) => {
@@ -2133,9 +2134,9 @@
     (S.parcel.rings || []).forEach((r) => {
       const pts = r.map((p) => [P.x(p[0]), P.z(p[1])]);
       const fill = flatPolygon(pts, 0.9);
-      if (fill) g.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })));
-      const edge = ribbon(pts.concat([pts[0]]), 1.6, 1.0);
-      if (edge) g.add(new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })));
+      if (fill) g.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: ph ? 0.34 : 0.28, side: THREE.DoubleSide, depthWrite: false })));
+      const edge = ribbon(pts.concat([pts[0]]), ph ? ph.edge : 1.6, 1.0);
+      if (edge) g.add(new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ color: ph ? ph.edgeColor : col, side: THREE.DoubleSide })));
       // 경계 벽(낮은 발광 띠) — 건물 사이에서도 보이게
       const wall = [];
       for (let i = 0; i < pts.length; i++) {
@@ -2147,6 +2148,138 @@
       g.add(new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })));
     });
     overlay.add(g);
+  }
+
+  /* ── 지도 사진 저장: 사진용 진한 색 · 굵은 필지 경계 · 2~3배 해상도 · 라벨과 출처를 그림에 넣는다 ── */
+  const PHOTO_PAL = {
+    day: {
+      sky: 0xcfd8e2, ground: 0xb2bbc4,
+      bKnown: 0xf4ead6, bKnownRoof: 0xae9c7c, bUnknown: 0xd3dce6, bUnknownRoof: 0xa3b3c4,
+      roadMajor: 0x46515e, roadMinor: 0x67717d, roadTunnel: 0xa9b0b8,
+      rail: 0x5d5290, railSub: 0x245d96, railLight: 0x1f7a62,
+      water: 0x7fbad6, park: 0x9fc98c, wood: 0x8fbb7c, grass: 0xbdd5a5, farmland: 0xd2ca93,
+      parcel: 0xff922b, edgeColor: 0xd9480f,
+    },
+    night: {
+      roadMajor: 0x5a91c4, roadMinor: 0x3f6d93, roadTunnel: 0x24435f,
+      bKnown: 0x5f95d0, bKnownRoof: 0x74b3ee, bUnknown: 0x4f83b6, bUnknownRoof: 0x5f9bd0,
+      rail: 0xbcb1e6, railSub: 0x6cc4f5, railLight: 0x55e0bd,
+      water: 0x0b2a3e, park: 0x0d3320, wood: 0x0a2a19, grass: 0x0e301d,
+      parcel: 0xffd166, edgeColor: 0xffe08a,
+    },
+  };
+  function photoName() {
+    const a = (S.parcel && S.parcel.facts && S.parcel.facts.address && S.parcel.facts.address.value)
+      || (S.zone && (S.zone.label || S.zone.name)) || '지도';
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    const day = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+    return ('랜드렌즈_' + String(a).replace(/^경기도\s*/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() + '_' + day).replace(/\s+/g, '_') + '.png';
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawLabelsTo(ctx, s, mapRect) {
+    const items = labelList.filter((it) => it.el.style.display !== 'none')
+      .sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0));
+    for (const it of items) {
+      const r = it.el.getBoundingClientRect();
+      if (!r.width || r.right < mapRect.left || r.left > mapRect.right) continue;
+      const cs = getComputedStyle(it.el);
+      const x = (r.left - mapRect.left) * s, y = (r.top - mapRect.top) * s, w = r.width * s, h = r.height * s;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6 * s;
+      roundRect(ctx, x, y, w, h, Math.min(h / 2, (parseFloat(cs.borderTopLeftRadius) || 8) * s));
+      const bg = cs.backgroundImage && cs.backgroundImage !== 'none'
+        ? (S.theme === 'day' ? '#0b4fc4' : '#3b82f6') : cs.backgroundColor;
+      ctx.fillStyle = bg; ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = cs.color;
+      ctx.font = cs.fontWeight + ' ' + (parseFloat(cs.fontSize) * s) + 'px ' + cs.fontFamily;
+      ctx.textBaseline = 'middle';
+      const padL = (parseFloat(cs.paddingLeft) || 8) * s;
+      const txt = it.el.textContent.replace(/\s+/g, ' ').trim();
+      ctx.fillText(txt, x + padL, y + h / 2, w - padL * 1.5);
+    }
+  }
+  async function savePhoto(btn) {
+    if (!renderer || !scene) return;
+    const map = $('#map'), w = map.clientWidth, h = map.clientHeight;
+    if (!w || !h) return;
+    if (btn) btn.disabled = true;
+    status('사진 만드는 중…', 4000);
+    await new Promise((r) => setTimeout(r, 30));
+    const s = Math.max(1, Math.min(3, Math.max(2, 2400 / w), 4096 / w, 4096 / h));
+    const pal = PHOTO_PAL[S.theme] || PHOTO_PAL.day;
+    const saved = { pr: renderer.getPixelRatio(), bg: scene.background.getHex(), cols: {} };
+    let out = null;
+    try {
+      Object.keys(pal).forEach((k) => { if (MAT[k]) { saved.cols[k] = MAT[k].color.getHex(); MAT[k].color.setHex(pal[k]); } });
+      saved.op = {}; // 녹지·물 같은 면은 사진에서 더 진하게
+      AREA_PRIORITY.forEach((k) => { if (MAT[k]) { saved.op[k] = MAT[k].opacity; MAT[k].opacity = Math.min(0.6, MAT[k].opacity * 2.4); } });
+      if (pal.sky != null) scene.background.setHex(pal.sky);
+      if (scene.fog) { saved.near = scene.fog.near; saved.far = scene.fog.far; scene.fog.near = 1e7; scene.fog.far = 2e7; }
+      const camDist = camera.position.distanceTo(controls.target);
+      S.photo = { parcel: pal.parcel, edgeColor: pal.edgeColor, edge: clamp(camDist * 0.0042, 2.4, 14) };
+      if (S.parcel) drawParcel();
+      renderer.setPixelRatio(s);
+      renderer.setSize(w, h, false);
+      updateLabels();
+      renderer.render(scene, camera);
+      const foot = Math.round(34 * s);
+      out = document.createElement('canvas');
+      out.width = renderer.domElement.width; out.height = renderer.domElement.height + foot;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(renderer.domElement, 0, 0);
+      if (S.labels) drawLabelsTo(ctx, out.width / w, map.getBoundingClientRect());
+      // 아래 띠: 이름·주소·날짜 + 출처(OSM은 표기 의무)
+      const fy = out.height - foot;
+      ctx.fillStyle = S.theme === 'day' ? '#ffffff' : '#0b1726';
+      ctx.fillRect(0, fy, out.width, foot);
+      ctx.fillStyle = S.theme === 'day' ? '#1b2530' : '#e6eef8';
+      ctx.textBaseline = 'middle';
+      const fs = Math.round(12.5 * s);
+      ctx.font = '800 ' + fs + 'px "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      const where = (S.parcel && S.parcel.facts && S.parcel.facts.address && S.parcel.facts.address.value) || (S.zone && (S.zone.label || S.zone.name)) || '';
+      const d = new Date();
+      const left = '랜드렌즈' + (where ? ' · ' + where : '') + ' · ' + d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate();
+      ctx.fillText(left, 12 * s, fy + foot / 2, out.width * 0.6);
+      ctx.font = '600 ' + Math.round(11 * s) + 'px "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      ctx.fillStyle = S.theme === 'day' ? '#4a5868' : '#9db4cc';
+      ctx.textAlign = 'right';
+      ctx.fillText('지도 © OpenStreetMap 기여자 · 필지 국토교통부', out.width - 12 * s, fy + foot / 2, out.width * 0.38);
+      ctx.textAlign = 'left';
+    } catch (e) {
+      out = null;
+      status('사진을 만들지 못했습니다 · ' + (e && e.message || e), 4000);
+    } finally {
+      Object.keys(saved.cols).forEach((k) => MAT[k].color.setHex(saved.cols[k]));
+      Object.keys(saved.op || {}).forEach((k) => { MAT[k].opacity = saved.op[k]; });
+      scene.background.setHex(saved.bg);
+      if (scene.fog && saved.near != null) { scene.fog.near = saved.near; scene.fog.far = saved.far; }
+      S.photo = null;
+      if (S.parcel) drawParcel();
+      renderer.setPixelRatio(saved.pr);
+      resize();
+      if (btn) btn.disabled = false;
+    }
+    if (!out) return;
+    const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+    if (!blob) { status('사진을 만들지 못했습니다', 3000); return; }
+    const name = photoName();
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+    if (file && canShare() && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: '랜드렌즈 지도' }); status('사진을 보냈습니다', 2200); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status('사진 저장 · ' + name + ' (' + out.width + '×' + out.height + ')', 4000);
+    S.lastPhoto = { name, w: out.width, h: out.height, bytes: blob.size };
   }
 
   const STATUS_TXT = { official: '공식 확인', estimated: '추정', unknown: '미확인' };
@@ -2863,6 +2996,7 @@ way["natural"~"^(wood|water)$"](${a});
     });
     $('#ctl-fit').addEventListener('click', fitNodes);
     $('#ctl-reset').addEventListener('click', resetView);
+    $('#ctl-photo').addEventListener('click', (e) => savePhoto(e.currentTarget));
 
     $('#insp-close').addEventListener('click', hideInspector);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideInspector(); });
